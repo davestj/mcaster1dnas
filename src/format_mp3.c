@@ -896,6 +896,25 @@ static int validate_mpeg (source_t *source, refbuf_t *refbuf)
         stats_set_flags (source->stats, "mpeg_samplerate", buf, STATS_COUNTERS);
         snprintf (buf, sizeof buf, "%d", mpeg_get_channels (mpeg_sync));
         stats_set_flags (source->stats, "mpeg_channels", buf, STATS_COUNTERS);
+        /* 2026-12-10: same names as media_info.c */
+        if (mpeg_get_type (mpeg_sync) == FORMAT_TYPE_AAC)
+        {
+            stats_set (source->stats, "container", "adts");
+            stats_set (source->stats, "audio_codec",
+                       (plugin->contenttype && strstr (plugin->contenttype, "aacp")) ? "HE-AAC" : "AAC");
+        }
+        else if (rate)
+        {
+            stats_set (source->stats, "container", "mpeg");
+            stats_set (source->stats, "audio_codec", "MP3");
+        }
+        if (rate)
+        {
+            snprintf (buf, sizeof buf, "%d", rate);
+            stats_set (source->stats, "audio_samplerate", buf);
+            snprintf (buf, sizeof buf, "%d", mpeg_get_channels (mpeg_sync));
+            stats_set (source->stats, "audio_channels", buf);
+        }
         stats_release (source->stats);
     }
     if (unprocessed > 0)

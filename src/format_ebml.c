@@ -28,6 +28,7 @@
 #include "client.h"
 
 #include "stats.h"
+#include "media_info.h"
 #include "format.h"
 #include "format_ebml.h"
 
@@ -37,8 +38,8 @@
 #include "global.h"
 
 #define EBML_DEBUG 0
-#define EBML_HEADER_MAX_SIZE 131072
-#define EBML_SLICE_SIZE 4096
+#define EBML_HEADER_MAX_SIZE 1048576
+#define EBML_SLICE_SIZE 16384
 
 
 typedef struct ebml_client_data_st ebml_client_data_t;
@@ -47,6 +48,7 @@ struct ebml_client_data_st {
 
     refbuf_t *header;
     int header_pos;
+    icy_cli_t icy;
 
 };
 
@@ -65,9 +67,15 @@ struct ebml_st {
     int header_read_position;
     unsigned char *header;
 
+    /* Cross-boundary cluster ID detection: last 3 bytes of previous buffer */
+    unsigned char tail[3];
+    int tail_len;
+    int header_logged;
+
 };
 
 static void ebml_free_plugin (format_plugin_t *plugin, client_t *client);
+static void ebml_set_tag (format_plugin_t *plugin, const char *tag, const char *value, const char *charset);
 static refbuf_t *ebml_get_buffer (source_t *source);
 static int  ebml_write_buf_to_client (client_t *client);
 static void  ebml_write_buf_to_file (source_t *source, refbuf_t *refbuf);
@@ -93,12 +101,25 @@ int format_ebml_get_plugin (format_plugin_t *plugin)
     plugin->create_client_data = ebml_create_client_data;
     plugin->free_plugin = ebml_free_plugin;
     plugin->write_buf_to_file = ebml_write_buf_to_file;
-    plugin->set_tag = NULL;
+    if (ebml_source_state) icy_src_init (&ebml_source_state->icy);
+    plugin->set_tag = ebml_set_tag;
     plugin->apply_settings = NULL;
     plugin->apply_client = ebml_apply_client;
     plugin->_state = ebml_source_state;
 
+    /* Mark as video-capable so source.c can apply larger queue/burst defaults */
+    if (plugin->contenttype && (strncmp(plugin->contenttype, "video/", 6) == 0))
+        plugin->flags |= FORMAT_FL_VIDEO;
+
     return 0;
+}
+
+/* /admin/metadata: title / artist / url, NULL tag = commit (2026-12-10). */
+static void ebml_set_tag (format_plugin_t *plugin, const char *tag, const char *value, const char *charset)
+{
+    ebml_source_state_t *st = plugin->_state;
+    (void)charset;
+    if (st) icy_src_set_tag (&st->icy, tag, value);
 }
 
 static void ebml_free_plugin (format_plugin_t *plugin, client_t *client)
@@ -108,6 +129,7 @@ static void ebml_free_plugin (format_plugin_t *plugin, client_t *client)
 
     refbuf_release (ebml_source_state->header);
     ebml_destroy (ebml_source_state->ebml);
+    icy_src_free (&ebml_source_state->icy);
     free (ebml_source_state);
 
 }
@@ -144,6 +166,14 @@ static int send_ebml_header (client_t *client)
     {
         len = ebml_client_data->header->len - ebml_client_data->header_pos;
     }
+    if (ebml_client_data->icy.interval)
+    {
+        source_t *source = client->shared_data;
+        ebml_source_state_t *st = (source && source->format) ? source->format->_state : NULL;
+        ret = icy_send (client, &ebml_client_data->icy, st ? &st->icy : NULL,
+                        ebml_client_data->header->data + ebml_client_data->header_pos, len);
+    }
+    else
     ret = client_send_bytes (client, 
                              ebml_client_data->header->data + ebml_client_data->header_pos,
                              len);
@@ -165,6 +195,12 @@ static int ebml_write_buf_to_client (client_t *client)
     if (ebml_client_data->header && ebml_client_data->header_pos != ebml_client_data->header->len)
     {
         return send_ebml_header (client);
+    }
+    else if (ebml_client_data->icy.interval)
+    {
+        source_t *source = client->shared_data;
+        ebml_source_state_t *st = (source && source->format) ? source->format->_state : NULL;
+        return icy_write_queue (client, &ebml_client_data->icy, st ? &st->icy : NULL);
     }
     else
     {
@@ -194,9 +230,19 @@ static refbuf_t *ebml_get_buffer (source_t *source)
             if (ebml_source_state->header == NULL)
             {
                 ebml_source_state->header = refbuf;
+                media_info_rate_init (source, &ebml_source_state->rate);
+                media_info_webm_header (source, (const unsigned char *)refbuf->data, refbuf->len, &ebml_source_state->rate);
+                if (refbuf->len >= 4)
+                {
+                    INFO1("EBML source header captured: %d bytes", refbuf->len);
+                    INFO4("EBML source header bytes: %02x %02x %02x %02x",
+                          (unsigned char)refbuf->data[0], (unsigned char)refbuf->data[1],
+                          (unsigned char)refbuf->data[2], (unsigned char)refbuf->data[3]);
+                }
                 continue;
             }
 
+            media_info_webm_scan (source, &ebml_source_state->rate, (const unsigned char *)refbuf->data, refbuf->len);
             if (ebml_last_was_sync(ebml_source_state->ebml))
             {
                 refbuf->flags |= SOURCE_BLOCK_SYNC;
@@ -219,6 +265,7 @@ static refbuf_t *ebml_get_buffer (source_t *source)
                 return NULL;
             }
             format->read_bytes += bytes;
+            rate_add (source->in_bitrate, bytes, source->client->worker->current_time.tv_sec);   /* incoming_bitrate */
             ret = ebml_wrote (ebml_source_state->ebml, bytes);
             if (ret != bytes) {
                 ERROR0 ("Problem processing stream");
@@ -238,14 +285,29 @@ static int ebml_create_client_data (format_plugin_t *format, mc_http_t *http, cl
     if ((ebml_client_data) && (ebml_source_state->header))
     {
         ebml_client_data->header = ebml_source_state->header;
-        refbuf_addref (ebml_client_data->header);   // broken, assumes too much currently
+        refbuf_addref (ebml_client_data->header);
+        INFO2("EBML client gets header: %d bytes, first_byte=0x%02x",
+              ebml_client_data->header->len,
+              (unsigned char)ebml_client_data->header->data[0]);
+    }
+    else
+    {
+        WARN1("EBML client has NO header: source_header=%p",
+              (void *)ebml_source_state->header);
     }
     client->format_data = ebml_client_data;
     client->free_client_data = ebml_free_client_data;
+    icy_cli_prepare (client);
 
-    if (client->refbuf == NULL)
-        client->refbuf = refbuf_new (4096);
-    return format_client_headers (format, http, client);
+    /* 2026-12-09: no client->refbuf here. An empty 4096 byte refbuf was queued behind the
+     * HTTP headers and sent to every listener as uninitialised data right after the EBML
+     * header (players saw "0x00 invalid as first byte of an EBML number"). Like Ogg/MP3, the
+     * listener starts on the source queue once the header has gone out. */
+    {
+        int r = format_client_headers (format, http, client);
+        if (r >= 0 && ebml_client_data) icy_cli_setup (client, http, &ebml_client_data->icy);
+        return r;
+    }
 }
 
 
@@ -255,6 +317,7 @@ static void ebml_free_client_data (client_t *client)
     ebml_client_data_t *ebml_client_data = client->format_data;
 
     refbuf_release (ebml_client_data->header);
+    icy_cli_free (&ebml_client_data->icy);
     free (client->format_data);
     client->format_data = NULL;
 }
@@ -308,10 +371,19 @@ static ebml_t *ebml_create()
 {
 
     ebml_t *ebml = calloc(1, sizeof(ebml_t));
+    if (ebml == NULL) return NULL;
 
     ebml->header = calloc(1, EBML_HEADER_MAX_SIZE);
-    ebml->buffer = calloc(1, EBML_SLICE_SIZE * 4);
+    ebml->buffer = calloc(1, EBML_SLICE_SIZE * 8);
     ebml->input_buffer = calloc(1, EBML_SLICE_SIZE);
+
+    if (ebml->header == NULL || ebml->buffer == NULL || ebml->input_buffer == NULL) {
+        free(ebml->header);
+        free(ebml->buffer);
+        free(ebml->input_buffer);
+        free(ebml);
+        return NULL;
+    }
 
     ebml->cluster_id = "\x1F\x43\xB6\x75";
 
@@ -387,7 +459,11 @@ static int ebml_read(ebml_t *ebml, char *buffer, int len)
             else
                 to_read = read_space;
 
-            memcpy(buffer, ebml->header, to_read);
+            memcpy(buffer, ebml->header + ebml->header_read_position, to_read);
+            if (ebml->header_read_position == 0 && to_read >= 4)
+                INFO4("EBML raw header read: %02x %02x %02x %02x",
+                      (unsigned char)ebml->header[0], (unsigned char)ebml->header[1],
+                      (unsigned char)ebml->header[2], (unsigned char)ebml->header[3]);
             ebml->header_read_position += to_read;
 
             if (ebml->header_read_position == ebml->header_size)
@@ -439,14 +515,22 @@ static int ebml_wrote(ebml_t *ebml, int len)
     {
         if ((ebml->header_position + len) > EBML_HEADER_MAX_SIZE)
         {
-            ERROR0("EBML Header too large, failing");
+            ERROR2("EBML Header too large (%d + %d bytes), failing",
+                   ebml->header_position, len);
             return -1;
         }
 
-        if (EBML_DEBUG)
+        /* Log first bytes of stream for diagnostics */
+        if (ebml->header_position == 0 && !ebml->header_logged)
         {
-            printf("EBML: Adding to header, ofset is %d size is %d adding %d\n", 
-                   ebml->header_size, ebml->header_position, len);
+            ebml->header_logged = 1;
+            if (len >= 4)
+            {
+                INFO1("EBML first input: %d bytes", len);
+                INFO4("EBML first bytes: %02x %02x %02x %02x",
+                      ebml->input_buffer[0], ebml->input_buffer[1],
+                      ebml->input_buffer[2], ebml->input_buffer[3]);
+            }
         }
 
         memcpy(ebml->header + ebml->header_position, ebml->input_buffer, len);
@@ -457,21 +541,56 @@ static int ebml_wrote(ebml_t *ebml, int len)
         memcpy(ebml->buffer + ebml->position, ebml->input_buffer, len);
     }
 
-    for (b = 0; b < len - 4; b++)
+    /* Check for Cluster ID straddling previous and current buffer boundary */
+    if (ebml->tail_len > 0 && len >= 4)
+    {
+        unsigned char cross[7]; /* max 3 tail + 4 new = 7 */
+        int cross_len = ebml->tail_len + (4 - ebml->tail_len);
+        if (cross_len > ebml->tail_len + len)
+            cross_len = ebml->tail_len + len;
+        memcpy(cross, ebml->tail, ebml->tail_len);
+        memcpy(cross + ebml->tail_len, ebml->input_buffer,
+               cross_len - ebml->tail_len);
+        int i;
+        for (i = 0; i <= cross_len - 4; i++)
+        {
+            if (!memcmp(cross + i, ebml->cluster_id, 4))
+            {
+                /* Cluster ID found spanning buffer boundary */
+                int offset_in_new = 4 - (ebml->tail_len - i);
+                if (ebml->header_size == 0)
+                {
+                    ebml->header_size = ebml->header_position - len + offset_in_new - 4;
+                    INFO1("EBML header parsed (cross-boundary), size %d bytes",
+                          ebml->header_size);
+                    memcpy(ebml->buffer, ebml->input_buffer + offset_in_new - 4,
+                           len - offset_in_new + 4);
+                    ebml->position = len - offset_in_new + 4;
+                    ebml->cluster_start = -1;
+                    ebml->tail_len = 0;
+                    return len;
+                }
+                else
+                {
+                    ebml->cluster_start = ebml->position + offset_in_new - 4;
+                }
+                break;
+            }
+        }
+    }
+
+    for (b = 0; b <= len - 4; b++)
     {
         if (!memcmp(ebml->input_buffer + b, ebml->cluster_id, 4))
         {
-            if (EBML_DEBUG)
-            {
-                 printf("EBML: found cluster\n");
-            }
-
             if (ebml->header_size == 0)
             {
                 ebml->header_size = ebml->header_position - len + b;
+                INFO1("EBML header parsed, size %d bytes", ebml->header_size);
                 memcpy(ebml->buffer, ebml->input_buffer + b, len - b);
                 ebml->position = len - b;
                 ebml->cluster_start = -1;
+                ebml->tail_len = 0;
                 return len;
             }
             else
@@ -479,6 +598,19 @@ static int ebml_wrote(ebml_t *ebml, int len)
                 ebml->cluster_start = ebml->position + b;
             }
         }
+    }
+
+    /* Save last 3 bytes for cross-boundary detection on next call */
+    if (len >= 3)
+    {
+        memcpy(ebml->tail, ebml->input_buffer + len - 3, 3);
+        ebml->tail_len = 3;
+    }
+    else
+    {
+        memcpy(ebml->tail + ebml->tail_len, ebml->input_buffer, len);
+        ebml->tail_len += len;
+        if (ebml->tail_len > 3) ebml->tail_len = 3;
     }
 
     ebml->position += len;

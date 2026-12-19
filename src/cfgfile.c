@@ -39,7 +39,7 @@
 #include "git_hash.h"
 
 #define CATMODULE "cfgfile"
-#ifdef WIN32
+#if defined(WIN32) && defined(_DEBUG)
 #define CFG_TRACE(msg) do { FILE *_ct=fopen("mcaster1win_start.log","a"); if(_ct){fprintf(_ct,"[cfg] " msg "\n");fclose(_ct);} } while(0)
 #else
 #define CFG_TRACE(msg) do {} while(0)
@@ -656,6 +656,7 @@ void config_clear(mc_config_t *c)
     if (c->relay_username) xmlFree(c->relay_username);
     if (c->relay_password) xmlFree(c->relay_password);
     if (c->hostname) xmlFree(c->hostname);
+    if (c->rtmp_bind) xmlFree(c->rtmp_bind);
     if (c->base_dir) xmlFree(c->base_dir);
     if (c->log_dir) xmlFree(c->log_dir);
     if (c->webroot_dir) xmlFree(c->webroot_dir);
@@ -918,7 +919,7 @@ static void _set_defaults(mc_config_t *configuration)
 {
     configuration->gitversion = GIT_VERSION;
     configuration->location = (char *)xmlCharStrdup (CONFIG_DEFAULT_LOCATION);
-    configuration->server_id = (char *)xmlCharStrdup (ICECAST_VERSION_STRING);
+    configuration->server_id = (char *)xmlCharStrdup ("Mcaster1DNAS");
     configuration->admin = (char *)xmlCharStrdup (CONFIG_DEFAULT_ADMIN);
     configuration->cipher_list = (char *)xmlCharStrdup (CONFIG_DEFAULT_CIPHER_LIST);
     configuration->client_limit = CONFIG_DEFAULT_CLIENT_LIMIT;
@@ -1889,6 +1890,25 @@ static int _parse_limits (cfg_xml *cfg, void *arg)
 }
 
 
+/* 2026-12-09: RTMP ingest (rtmp.c), XML form of the YAML rtmp: block:
+ *   <rtmp><port>1935</port><bind-address>0.0.0.0</bind-address><source-port>8000</source-port></rtmp>
+ * port 0 or missing = off. RTMP settings are read at start up (restart to change them). */
+static int _parse_rtmp (cfg_xml *cfg, void *arg)
+{
+    mc_config_t *config = cfg->config;
+    struct cfg_tag mcaster1_tags[] =
+    {
+        { "port",           config_get_port,    &config->rtmp_port },
+        { "bind-address",   config_get_str,     &config->rtmp_bind },
+        { "source-port",    config_get_port,    &config->rtmp_source_port },
+        { NULL, NULL, NULL },
+    };
+    if (parse_xml_tags (cfg, mcaster1_tags) < 0)
+        return -1;
+    return 1;
+}
+
+
 static int _parse_master (cfg_xml *cfg, void *arg)
 {
     mc_config_t *config = cfg->config;
@@ -1925,6 +1945,7 @@ static int _parse_listen_sock (cfg_xml *cfg, void *arg)
 {
     mc_config_t *config = cfg->config;
     listener_t *listener = calloc (1, sizeof(listener_t));
+    int ssl_tmp = -1;   /* sentinel: -1=not set, 0=plain-only, 1=ssl-only */
 
     struct cfg_tag mcaster1_tags[] =
     {
@@ -1937,14 +1958,18 @@ static int _parse_listen_sock (cfg_xml *cfg, void *arg)
         { "so-mss",             config_get_int,     &listener->so_mss },
 #endif
         { "shoutcast-mount",    config_get_str,     &listener->shoutcast_mount },
+        { "ssl",                config_get_int,     &ssl_tmp },
         { NULL, NULL, NULL },
     };
 
     listener->refcount = 1;
     listener->qlen = MC_LISTEN_QUEUE;
+    listener->ssl = -1;   /* default: auto-detect by peeking at TLS handshake bytes */
     do {
         if (parse_xml_tags (cfg, mcaster1_tags) < 0)
             break;
+        if (ssl_tmp != -1)
+            listener->ssl = ssl_tmp ? 1 : 0;
         if (listener->port == 0) break;
 
         if (listener->qlen < 1)
@@ -2018,6 +2043,7 @@ static int _parse_root (cfg_xml *cfg, void *p)
         { "shoutcast-mount",    config_get_str,     &config->shoutcast_mount },
         { "listen-socket",      _parse_listen_sock,             .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },
         { "limits",             _parse_limits,                  .flags = CFG_TAG_NOTATTR },
+        { "rtmp",               _parse_rtmp,                    .flags = CFG_TAG_NOTATTR },
         { "http-headers",       _parse_http_headers,    &config->http_headers,  .flags = CFG_TAG_NOTATTR },
         { "relay",              _parse_relay,                   .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },
         { "mount",              _parse_mount,                   .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },

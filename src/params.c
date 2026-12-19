@@ -57,7 +57,8 @@ static int _date_hdr (mc_http_t * http, mc_param_t *curr)
 
 static int _server_hdr (mc_http_t *http, mc_param_t *curr)
 {
-    curr->value = strdup (http->in_server_id);
+    /* Strip version from Server header to reduce information disclosure (CWE-200) */
+    curr->value = strdup ("Mcaster1DNAS");
     return 0;
 }
 
@@ -279,7 +280,13 @@ int mc_params_printf (mc_params_t *pm, const char *name, int flags, const char *
         va_end(ap);
         if (ret >= 0 && ret < (int)sizeof content)
         {
-            mc_param_t hdr = { NULL, (char*)name, content, flags };
+            /* Positional init is wrong for mc_param_t field order; use explicit
+               assignments so name/value land in the right struct members. */
+            mc_param_t hdr;
+            memset (&hdr, 0, sizeof hdr);
+            hdr.name  = (char*)name;
+            hdr.value = content;
+            hdr.flags = (uint32_t)flags;
             return mc_params_apply (pm, &hdr);
         }
     }
@@ -316,7 +323,13 @@ int mc_http_printf (mc_http_t *http, const char *name, int flags, const char *fm
         va_end(ap);
         if (ret >= 0 && ret < (int)sizeof content)
         {
-            mc_param_t hdr = { NULL, (char*)name, content, flags };
+            /* Positional init is wrong for mc_param_t field order; use explicit
+               assignments so name/value land in the right struct members. */
+            mc_param_t hdr;
+            memset (&hdr, 0, sizeof hdr);
+            hdr.name  = (char*)name;
+            hdr.value = content;
+            hdr.flags = (uint32_t)flags;
             return mc_http_apply (http, &hdr);
         }
     }
@@ -574,6 +587,10 @@ mc_config_http_header_t default_headers[] =
                                         .callback = _send_cors_hdr } },
     { .hdr = { .status = "*",           .name = "Date",                 .callback = _date_hdr } },
     { .hdr = { .status = "*",           .name = "Content-Type",         .value = "text/html" } },
+    { .hdr = { .status = "[23]*",       .name = "Strict-Transport-Security",
+                                        .value = "max-age=31536000; includeSubDomains" } },
+    { .hdr = { .status = "[23]*",       .name = "Referrer-Policy",
+                                        .value = "strict-origin-when-cross-origin" } },
     { .hdr = { .name = NULL }}
 };
 

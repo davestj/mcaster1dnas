@@ -33,7 +33,7 @@
 #include "global.h"
 
 #define CATMODULE "config-yaml"
-#ifdef WIN32
+#if defined(WIN32) && defined(_DEBUG)
 #define YAML_TRACE(msg) do { FILE *_yt=fopen("mcaster1win_start.log","a"); if(_yt){fprintf(_yt,"[yaml] " msg "\n");fclose(_yt);} } while(0)
 #else
 #define YAML_TRACE(msg) do {} while(0)
@@ -941,6 +941,7 @@ int yaml_parse_listen_socket(yaml_parse_ctx *ctx, yaml_node_t *node)
     listener_t *listener = calloc(1, sizeof(listener_t));
     listener->refcount = 1;
     listener->qlen = MC_LISTEN_QUEUE;
+    listener->ssl = -1;   /* default: auto-detect by peeking at TLS handshake bytes */
 
     yaml_node_t *port = yaml_get_mapping_value(ctx->document, node, "port");
     yaml_node_t *bind = yaml_get_mapping_value(ctx->document, node, "bind-address");
@@ -948,6 +949,7 @@ int yaml_parse_listen_socket(yaml_parse_ctx *ctx, yaml_node_t *node)
     yaml_node_t *shoutcast_mount = yaml_get_mapping_value(ctx->document, node, "shoutcast-mount");
     yaml_node_t *queue_len = yaml_get_mapping_value(ctx->document, node, "queue-len");
     yaml_node_t *so_sndbuf = yaml_get_mapping_value(ctx->document, node, "so-sndbuf");
+    yaml_node_t *ssl_node  = yaml_get_mapping_value(ctx->document, node, "ssl");
 #ifndef _WIN32
     yaml_node_t *so_mss = yaml_get_mapping_value(ctx->document, node, "so-mss");
 #endif
@@ -972,6 +974,12 @@ int yaml_parse_listen_socket(yaml_parse_ctx *ctx, yaml_node_t *node)
     if (shoutcast_mount) {
         const char *val = yaml_get_scalar_value(ctx->document, shoutcast_mount);
         if (val) listener->shoutcast_mount = (char *)xmlCharStrdup(val);
+    }
+
+    if (ssl_node) {
+        int ssl_tmp = 0;
+        yaml_get_bool_value(ctx->document, ssl_node, &ssl_tmp);
+        listener->ssl = ssl_tmp ? 1 : 0;
     }
 
     if (queue_len) yaml_get_int_value(ctx->document, queue_len, &listener->qlen);
@@ -1605,6 +1613,7 @@ int yaml_parse_root(yaml_parse_ctx *ctx, yaml_node_t *root)
     yaml_node_t *relays = yaml_get_mapping_value(ctx->document, root, "relays");
     yaml_node_t *redirect = yaml_get_mapping_value(ctx->document, root, "redirect");
     yaml_node_t *redirects = yaml_get_mapping_value(ctx->document, root, "redirects");
+    yaml_node_t *rtmp = yaml_get_mapping_value(ctx->document, root, "rtmp");
 
     #define SET_STR(node, field) \
         if (node) { \
@@ -1626,6 +1635,22 @@ int yaml_parse_root(yaml_parse_ctx *ctx, yaml_node_t *root)
     if (port) yaml_get_port_value(ctx->document, port, &config->port);
     if (fileserve) yaml_get_bool_value(ctx->document, fileserve, &config->fileserve);
     if (relays_on_demand) yaml_get_bool_value(ctx->document, relays_on_demand, &config->on_demand);
+
+    /* 2026-12-09: RTMP ingest (rtmp.c): rtmp: { port, bind-address, source-port } */
+    if (rtmp && rtmp->type == YAML_MAPPING_NODE) {
+        yaml_node_t *rp = yaml_get_mapping_value(ctx->document, rtmp, "port");
+        yaml_node_t *rb = yaml_get_mapping_value(ctx->document, rtmp, "bind-address");
+        yaml_node_t *rs = yaml_get_mapping_value(ctx->document, rtmp, "source-port");
+        if (rp) yaml_get_port_value(ctx->document, rp, &config->rtmp_port);
+        if (rs) yaml_get_port_value(ctx->document, rs, &config->rtmp_source_port);
+        if (rb) {
+            const char *val = yaml_get_scalar_value(ctx->document, rb);
+            if (val) {
+                if (config->rtmp_bind) xmlFree(config->rtmp_bind);
+                config->rtmp_bind = (char *)xmlCharStrdup(val);
+            }
+        }
+    }
 
     /* Parse complex sections */
     if (authentication) yaml_parse_authentication(ctx, authentication);

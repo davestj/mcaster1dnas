@@ -42,6 +42,7 @@
 #include "format_ogg.h"
 #include "format_mp3.h"
 #include "format_ebml.h"
+#include "format_flv.h"
 
 #include "logging.h"
 #include "stats.h"
@@ -80,6 +81,8 @@ format_type_t format_get_type(const char *content_type)
         return FORMAT_TYPE_MPEG;
     else if(strcmp(contenttype, "video/MP2T") == 0)
         return FORMAT_TYPE_MPEG;
+    else if(strcmp(contenttype, "video/x-flv") == 0 || strcmp(contenttype, "video/flv") == 0 || strcmp(contenttype, "audio/x-flv") == 0)
+        return FORMAT_TYPE_FLV;
     else
         return FORMAT_TYPE_UNDEFINED;
 }
@@ -136,6 +139,9 @@ int format_get_plugin (format_plugin_t *plugin)
             break;
         case FORMAT_TYPE_EBML:
             ret = format_ebml_get_plugin (plugin);
+            break;
+        case FORMAT_TYPE_FLV:
+            ret = format_flv_get_plugin (plugin);
             break;
         default:
             INFO1 ("unparsed format detected for %s", plugin->mount);

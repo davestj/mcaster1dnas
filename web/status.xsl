@@ -165,22 +165,23 @@
                                 <div style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 0.25rem;">Audio Format</div>
                                 <div style="font-weight: 600; color: var(--text-primary);">
                                     <xsl:choose>
-                                        <xsl:when test="server_type = 'audio/mpeg'">
+                                        <xsl:when test="contains(server_type, 'mpeg')">
                                             <i class="fas fa-file-audio" style="color: var(--mcaster-blue);"></i> MP3
                                         </xsl:when>
-                                        <xsl:when test="server_type = 'audio/aacp'">
+                                        <xsl:when test="contains(server_type, 'aacp')">
                                             <i class="fas fa-file-audio" style="color: #f59e0b;"></i> AAC+
                                         </xsl:when>
-                                        <xsl:when test="server_type = 'audio/aac'">
+                                        <xsl:when test="contains(server_type, 'aac')">
                                             <i class="fas fa-file-audio" style="color: #f59e0b;"></i> AAC
                                         </xsl:when>
-                                        <xsl:when test="server_type = 'audio/ogg' or server_type = 'application/ogg'">
+                                        <xsl:when test="contains(server_type, 'ogg')">
                                             <i class="fas fa-file-audio" style="color: var(--dnas-green);"></i>
                                             <xsl:choose>
-                                                <xsl:when test="subtype = 'Vorbis'">Ogg Vorbis</xsl:when>
+                                                <xsl:when test="contains(server_type, 'flac') or FLAC_version">Ogg FLAC</xsl:when>
+                                                <xsl:when test="contains(server_type, 'opus')">Ogg Opus</xsl:when>
+                                                <xsl:when test="contains(server_type, 'vorbis') or subtype = 'Vorbis'">Ogg Vorbis</xsl:when>
                                                 <xsl:when test="subtype">Ogg <xsl:value-of select="subtype"/></xsl:when>
-                                                
-                                                <xsl:otherwise>Opus</xsl:otherwise>
+                                                <xsl:otherwise>Ogg</xsl:otherwise>
                                             </xsl:choose>
                                         </xsl:when>
                                         <xsl:otherwise>
@@ -310,6 +311,45 @@
                             <tr>
                                 <th>Content Type</th>
                                 <td><xsl:value-of select="server_type"/></td>
+                            </tr>
+                        </xsl:if>
+
+                        <!-- 2026-12-10: how the source connected + video / audio details (media_info.c) -->
+                        <xsl:if test="source_protocol">
+                            <tr>
+                                <th>Source Protocol</th>
+                                <td><strong style="text-transform:uppercase"><xsl:value-of select="source_protocol"/></strong>
+                                    <xsl:if test="source_method"> (<xsl:value-of select="source_method"/>)</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="container">
+                            <tr>
+                                <th>Container</th>
+                                <td style="text-transform:uppercase"><xsl:value-of select="container"/></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="video_codec or video_width">
+                            <tr>
+                                <th>Video</th>
+                                <td><xsl:value-of select="video_codec"/>
+                                    <xsl:if test="video_width"> · <xsl:value-of select="video_width"/>×<xsl:value-of select="video_height"/></xsl:if>
+                                    <xsl:if test="video_fps"> · <xsl:value-of select="video_fps"/> fps</xsl:if>
+                                    <xsl:if test="video_kbps"> · <xsl:value-of select="video_kbps"/> kbps</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="audio_codec">
+                            <tr>
+                                <th>Audio</th>
+                                <td><xsl:value-of select="audio_codec"/>
+                                    <xsl:if test="audio_samplerate"> · <xsl:value-of select="audio_samplerate"/> Hz</xsl:if>
+                                    <xsl:if test="audio_channels"> · <xsl:choose><xsl:when test="audio_channels = 1">mono</xsl:when><xsl:when test="audio_channels = 2">stereo</xsl:when><xsl:otherwise><xsl:value-of select="audio_channels"/> ch</xsl:otherwise></xsl:choose></xsl:if>
+                                    <xsl:if test="audio_kbps"> · <xsl:value-of select="audio_kbps"/> kbps</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="encoder">
+                            <tr>
+                                <th>Encoder</th>
+                                <td><xsl:value-of select="encoder"/></td>
                             </tr>
                         </xsl:if>
 

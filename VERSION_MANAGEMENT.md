@@ -23,7 +23,13 @@ MAJOR.MINOR.PATCH
 - **MINOR** - Backward-compatible functionality additions
 - **PATCH** - Backward-compatible bug fixes
 
-**Current base version:** `2.5.1` (stored in `VERSION` file)
+**Current base version:** `3.0.0` (stored in `VERSION` file, December 18, 2026)
+
+**Why 3.0.0:** a major bump for a major feature (RTMP live video ingest) plus visible behavior changes
+(YP log format, admin log line limits, values sent to YP directories). Nothing incompatible for
+existing sources, listeners or configs. Previous base versions: 2.5.0, 2.5.1-rc1, 2.5.2-dev, 2.5.3-sec.
+The examples below still use 2.5.1; the scheme is the same for 3.0.0 (for example `3.0.0-dev.<hash>`
+on a non release branch).
 
 ### Branch-Based Release Types
 

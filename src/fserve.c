@@ -332,6 +332,39 @@ static void remove_from_fh (fh_node *fh, client_t *client)
 }
 
 
+/* 2026-12-10: a cached handle kept the size (and for a replaced file, the old inode) from when it
+ * was first opened, so a web file edited while the server runs was served cut off / stale (half a
+ * .js file). fh_disk_path() needs the config lock (webroot); fh_refresh() needs fh->lock. */
+static char *fh_disk_path (fh_node *fh, fbinfo *finfo)
+{
+    if ((finfo->flags & FS_FALLBACK) || finfo->fsize == 0 || fh->finfo.mount == NULL || fh->finfo.mount[0] == 0)
+        return NULL;
+    return util_get_path_from_normalised_uri (fh->finfo.mount, fh->finfo.flags & FS_USE_ADMIN);
+}
+
+static void fh_refresh (fh_node *fh, char *fp)
+{
+    struct stat ondisk, open_st;
+    if (fp == NULL) return;
+    if (stat (fp, &ondisk) == 0 && fstat (fh->f, &open_st) == 0)
+    {
+        if (open_st.st_ino == ondisk.st_ino && open_st.st_dev == ondisk.st_dev)
+            fh->finfo.fsize = ondisk.st_size;                   /* edited in place: new size */
+        else if (fh->refcount == 0)
+        {
+            icefile_handle nf;
+            if (file_open (&nf, fp) == 0)                       /* replaced: reopen */
+            {
+                file_close (&fh->f);
+                fh->f = nf;
+                fh->finfo.fsize = ondisk.st_size;
+            }
+        }
+    }
+    free (fp);
+}
+
+
 static fh_node *find_fh (fbinfo *finfo)
 {
     char *s = finfo->mount;
@@ -390,10 +423,12 @@ static fh_node *open_fh (fbinfo *finfo, mount_proxy *minfo)
     memcpy (&fh->finfo, finfo, sizeof (fbinfo));
     if (avl_get_by_key (fh_cache, fh, (void**)&result) == 0)
     {
+        char *fp = fh_disk_path (result, finfo);
         config_release_config ();
         free (fh);
         thread_mutex_lock (&result->lock);
         avl_tree_unlock (fh_cache);
+        fh_refresh (result, fp);
         if (finfo->flags & FS_FALLBACK)
         {
             if (result->finfo.type != finfo->type && finfo->type != FORMAT_TYPE_UNDEFINED)
@@ -923,9 +958,11 @@ int fserve_setup_client_fb (client_t *client, fbinfo *finfo)
 
         if (fh)
         {
+            char *fp = fh_disk_path (fh, finfo);
             config_release_config();
             thread_mutex_lock (&fh->lock);
             avl_tree_unlock (fh_cache);
+            fh_refresh (fh, fp);
             client->shared_data = NULL;
             if (minfo)
             {
@@ -1180,6 +1217,19 @@ void fserve_recheck_mime_types (mc_config_t *config)
         { "jpg",            "image/jpg" },
         { "png",            "image/png" },
         { "gif",            "image/gif" },
+        /* 2026-12-10: web player scripts + icons were served as application/octet-stream */
+        { "js",             "text/javascript" },
+        { "json",           "application/json" },
+        { "svg",            "image/svg+xml" },
+        { "ico",            "image/x-icon" },
+        { "webp",           "image/webp" },
+        { "jpeg",           "image/jpeg" },
+        { "webmanifest",    "application/manifest+json" },
+        { "woff2",          "font/woff2" },
+        { "flv",            "video/x-flv" },
+        { "webm",           "video/webm" },
+        { "mp4",            "video/mp4" },
+        { "m3u8",           "application/vnd.apple.mpegurl" },
         { NULL, NULL }
     };
 

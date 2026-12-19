@@ -18,6 +18,7 @@
 #include "compat.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "thread/thread.h"
 #include "httpp/httpp.h"
@@ -56,6 +57,45 @@ int playlistlog = 0;
 ** AGENT = get from client->parser
 ** TIME = timing_get_time() - client->con->con_time
 */
+/* 2026-12-09: never write secrets from the query string to the access log. Old Icecast 2
+ * style clients (the DSP encoders' /admin/metadata?pass=..., listener ?pass= auth) put the
+ * source password in the URL; the value of these parameters is replaced by "***". */
+static void logging_redact_query (char *req)
+{
+    static const char *names[] = { "pass", "password", "passwd", "pw", "source-password",
+                                   "admin-password", "token", "key", "secret", NULL };
+    char *p = strchr (req, '?');
+
+    while (p && (*p == '?' || *p == '&'))
+    {
+        char *name = p + 1;
+        size_t plen = strcspn (name, "& ");          /* this name=value */
+        char *eq = memchr (name, '=', plen);
+        int i;
+
+        if (eq)
+        {
+            size_t nlen = (size_t)(eq - name), vlen = plen - nlen - 1;
+            for (i = 0; names[i]; i++)
+            {
+                if (nlen == strlen (names[i]) && strncasecmp (name, names[i], nlen) == 0)
+                {
+                    if (vlen >= 3)      /* "***", rest of the line moves up: never longer */
+                    {
+                        memmove (eq + 4, eq + 1 + vlen, strlen (eq + 1 + vlen) + 1);
+                        memcpy (eq + 1, "***", 3);
+                        plen = nlen + 4;
+                    }
+                    else                /* 1 or 2 characters: stars in place (the buffer is full size) */
+                        memset (eq + 1, '*', vlen);
+                    break;
+                }
+            }
+        }
+        p = name + plen;
+    }
+}
+
 void logging_access_id (access_log *accesslog, client_t *client)
 {
     const char *req = NULL;
@@ -81,6 +121,7 @@ void logging_access_id (access_log *accesslog, client_t *client)
             httpp_getvar (client->parser, HTTPP_VAR_REQ_TYPE), req,
             httpp_getvar (client->parser, HTTPP_VAR_PROTOCOL),
             httpp_getvar (client->parser, HTTPP_VAR_VERSION));
+    logging_redact_query (reqbuf);
 
     stayed = (client->connection.con_time > now) ? 0 : (now - client->connection.con_time); // in case the clock has shifted
     username = (client->username && client->username[0]) ? util_url_escape (client->username) : strdup("-");

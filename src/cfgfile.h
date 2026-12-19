@@ -247,6 +247,7 @@ struct _listener_t
     int shoutcast_compat;
     int so_sndbuf;
     int so_mss;
+    int ssl;    /* -1=auto-detect (default), 0=plain-HTTP only, 1=SSL/TLS only */
 };
 
 
@@ -322,6 +323,9 @@ typedef struct mc_config_tag
     int64_t max_bandwidth;
     int max_listeners;
     int song_history_limit; /* max songs kept in memory for /songdata API; 0 = unlimited */
+    int rtmp_port;          /* 2026-12-09 RTMP ingest port, 0 = off (yaml rtmp: port) */
+    char *rtmp_bind;        /* RTMP bind address (yaml rtmp: bind-address) */
+    int rtmp_source_port;   /* plain HTTP listener RTMP sources go through, 0 = first non TLS one */
     int fileserve;
     int on_demand; /* global setting for all relays */
 

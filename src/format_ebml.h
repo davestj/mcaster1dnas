@@ -20,6 +20,8 @@
 #include "format.h"
 
 typedef struct ebml_st ebml_t;
+#include "media_info.h"
+#include "icy_inject.h"
 typedef struct ebml_source_state_st ebml_source_state_t;
 
 struct ebml_source_state_st {
@@ -27,6 +29,8 @@ struct ebml_source_state_st {
     ebml_t *ebml;
     refbuf_t *header;
     int file_headers_written;
+    media_rate_t rate;          /* 2026-12-10: measured video / audio bitrates (media_info.c) */
+    icy_src_t icy;              /* 2026-12-10: ICY title blocks for listeners that ask */
 
 };
 

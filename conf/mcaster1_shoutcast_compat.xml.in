@@ -36,6 +36,16 @@
         <shoutcast-mount>/live</shoutcast-mount>
     </listen-socket>
 
+    <!-- RTMP ingest. Publish with OBS / vMix / ffmpeg: server rtmp://host:1935/live, stream key
+         mount?pass=SOURCE_PASSWORD (optional &amp;user=SOURCE_USER). The stream goes on air on /mount as FLV
+         (H.264 / AAC). port 0 (or no rtmp element) = off. source-port = a plain HTTP listen-socket port
+         (default: the first one without SSL). Read at start up: restart to change. -->
+    <rtmp>
+        <port>1935</port>
+        <bind-address>0.0.0.0</bind-address>
+        <!-- <source-port>8000</source-port> -->
+    </rtmp>
+
     <fileserve>1</fileserve>
     <paths>
         <logdir>./log/</logdir>

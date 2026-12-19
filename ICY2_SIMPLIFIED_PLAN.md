@@ -2,7 +2,7 @@
 **Project:** Mcaster1DNAS v2.6.0
 **Date:** February 15, 2026
 **Complexity:** Low-Medium (8-12 hours total)
-**Author:** Claude Code
+**Author:** David St. John
 
 ## Overview
 

@@ -390,6 +390,45 @@
                                 <td><xsl:value-of select="server_type"/></td>
                             </tr>
                         </xsl:if>
+                        <!-- 2026-12-10: how the source connected + video / audio details (media_info.c) -->
+                        <xsl:if test="source_protocol">
+                            <tr>
+                                <th>Source Protocol</th>
+                                <td><strong style="text-transform:uppercase"><xsl:value-of select="source_protocol"/></strong>
+                                    <xsl:if test="source_method"> (<xsl:value-of select="source_method"/>)</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="container">
+                            <tr>
+                                <th>Container</th>
+                                <td style="text-transform:uppercase"><xsl:value-of select="container"/></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="video_codec or video_width">
+                            <tr>
+                                <th>Video</th>
+                                <td><xsl:value-of select="video_codec"/>
+                                    <xsl:if test="video_width"> · <xsl:value-of select="video_width"/>×<xsl:value-of select="video_height"/></xsl:if>
+                                    <xsl:if test="video_fps"> · <xsl:value-of select="video_fps"/> fps</xsl:if>
+                                    <xsl:if test="video_kbps"> · <xsl:value-of select="video_kbps"/> kbps</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="audio_codec">
+                            <tr>
+                                <th>Audio</th>
+                                <td><xsl:value-of select="audio_codec"/>
+                                    <xsl:if test="audio_samplerate"> · <xsl:value-of select="audio_samplerate"/> Hz</xsl:if>
+                                    <xsl:if test="audio_channels"> · <xsl:choose><xsl:when test="audio_channels = 1">mono</xsl:when><xsl:when test="audio_channels = 2">stereo</xsl:when><xsl:otherwise><xsl:value-of select="audio_channels"/> ch</xsl:otherwise></xsl:choose></xsl:if>
+                                    <xsl:if test="audio_kbps"> · <xsl:value-of select="audio_kbps"/> kbps</xsl:if></td>
+                            </tr>
+                        </xsl:if>
+                        <xsl:if test="encoder">
+                            <tr>
+                                <th>Encoder</th>
+                                <td><xsl:value-of select="encoder"/></td>
+                            </tr>
+                        </xsl:if>
+
                         <xsl:if test="bitrate">
                             <tr>
                                 <th>Bitrate</th>

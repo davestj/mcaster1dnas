@@ -7,6 +7,56 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [3.0.0] - 2026-12-18
+
+Major release. Mcaster1DNAS now takes live video over RTMP, has a rebuilt YP (directory) logging
+system and live log tailing in the admin. Existing Icecast sources, listeners and configs keep working
+unchanged; the major number marks the new protocol and the visible behavior changes listed below.
+
+### Added
+- **RTMP ingest** (`src/rtmp.c`, `src/rtmp.h`): RTMP listener with simple and Flash digest handshake,
+  chunk stream and AMF0 publish. Publish with `rtmp://host:<port>/live/<mount>?pass=<source password>`.
+  The FLV stream goes on air through a loopback source and is served to listeners as `video/x-flv`.
+  Config: YAML `rtmp: { port, bind-address, source-port }`, XML `<rtmp>`.
+- **FLV format** (`src/format_flv.c`, `src/format_flv.h`): FLV header and onMetaData handling, late joiners
+  start on a keyframe.
+- **ICY titles in video streams** (`src/icy_inject.c`, `src/icy_inject.h`): FLV and WebM listeners that send
+  `Icy-MetaData: 1` get `icy-metaint` StreamTitle blocks; browsers get the plain stream.
+- **Per mount protocol, video and audio details** (`src/media_info.c`, `src/media_info.h`): source protocol
+  (rtmp / https / http / shoutcast / relay), method, container, video codec, size, fps, measured video and
+  audio kbps, shown on the status pages, admin stats and status-json.
+- **Web player video**: `web/webplayer.xsl` plays video mounts; FLV (RTMP) mounts play through
+  `web/mcaster-flv.js`, an in-house FLV to fragmented MP4 Media Source remuxer.
+- **YP logging overhaul** (`src/yp.c`): one detailed line per real event for every directory, in its own
+  `yp-logfile`: init, config reload, queued, add (what is sent, SUCCESS with HTTP code, time, session and
+  touch interval, FAILED with the directory message and retry time, waiting for missing stream details),
+  touch (first touch, new song, listener change, new directory message, failures and session loss),
+  touch-interval, release, remove, backoff, health-check (first, RECOVERED, FAILED), icy2-local, an hourly
+  summary of everything that was only counted, and stopped. YP logs rotate at 10 MB.
+- **Admin log viewer**: every tab on `admin/logs.xsl` shows the newest entry at the top, has a Live tail
+  button (reloads every 3 s without a page reload, keeps the scroll place, new lines flash) and a
+  Refresh now button. "Show newest" picks 100 to 3000 lines (default 1000).
+- **YP Connections tab** shows the log of every configured directory (one section each), not only
+  `yp-health.log`. `showlog.xsl?log=yplog&yp=N` shows one directory.
+
+### Changed
+- `showlog.txt` / `showlog.xsl` send the newest 1000 lines by default; `&lines=N` asks for 1 to 3000.
+  YP logs are read from their last 512 KB per directory.
+- The access, error and playlist logs can keep up to 3000 lines in memory for the viewer
+  (`display:` in each log block; the shipped production config uses 3000, the built-in default is 100).
+- Local ICY2 admin metadata updates are counted in the YP summary instead of one line each in every YP log.
+
+### Fixed
+- YP song title: artist and title are only joined with " - " when both are set (sources that send the
+  whole "Artist - Title" in the title with an empty artist were listed as " - Artist - Title").
+- YP listener limit: a mount limit of 0, -1 or "unlimited" now sends the server limit (falls back to
+  `clients` when the global max-listeners is 0); it was sent as 0.
+- The YP log no longer writes a line for every touch when the directory repeats the same message.
+- `web/` and `admin/` Makefile.am install lists (served files that were never installed);
+  `format_ebml.c` uninitialised per listener buffer; fserve stale file size / inode for files that change.
+
+---
+
 ## [2.5.3-sec] - 2026-04-11
 
 ### Security

@@ -28,6 +28,7 @@
 #include "client.h"
 
 #include "stats.h"
+#include "media_info.h"
 #include "format.h"
 #include "format_ebml.h"
 
@@ -47,6 +48,7 @@ struct ebml_client_data_st {
 
     refbuf_t *header;
     int header_pos;
+    icy_cli_t icy;
 
 };
 
@@ -73,6 +75,7 @@ struct ebml_st {
 };
 
 static void ebml_free_plugin (format_plugin_t *plugin, client_t *client);
+static void ebml_set_tag (format_plugin_t *plugin, const char *tag, const char *value, const char *charset);
 static refbuf_t *ebml_get_buffer (source_t *source);
 static int  ebml_write_buf_to_client (client_t *client);
 static void  ebml_write_buf_to_file (source_t *source, refbuf_t *refbuf);
@@ -98,7 +101,8 @@ int format_ebml_get_plugin (format_plugin_t *plugin)
     plugin->create_client_data = ebml_create_client_data;
     plugin->free_plugin = ebml_free_plugin;
     plugin->write_buf_to_file = ebml_write_buf_to_file;
-    plugin->set_tag = NULL;
+    if (ebml_source_state) icy_src_init (&ebml_source_state->icy);
+    plugin->set_tag = ebml_set_tag;
     plugin->apply_settings = NULL;
     plugin->apply_client = ebml_apply_client;
     plugin->_state = ebml_source_state;
@@ -110,6 +114,14 @@ int format_ebml_get_plugin (format_plugin_t *plugin)
     return 0;
 }
 
+/* /admin/metadata: title / artist / url, NULL tag = commit (2026-12-10). */
+static void ebml_set_tag (format_plugin_t *plugin, const char *tag, const char *value, const char *charset)
+{
+    ebml_source_state_t *st = plugin->_state;
+    (void)charset;
+    if (st) icy_src_set_tag (&st->icy, tag, value);
+}
+
 static void ebml_free_plugin (format_plugin_t *plugin, client_t *client)
 {
 
@@ -117,6 +129,7 @@ static void ebml_free_plugin (format_plugin_t *plugin, client_t *client)
 
     refbuf_release (ebml_source_state->header);
     ebml_destroy (ebml_source_state->ebml);
+    icy_src_free (&ebml_source_state->icy);
     free (ebml_source_state);
 
 }
@@ -153,6 +166,14 @@ static int send_ebml_header (client_t *client)
     {
         len = ebml_client_data->header->len - ebml_client_data->header_pos;
     }
+    if (ebml_client_data->icy.interval)
+    {
+        source_t *source = client->shared_data;
+        ebml_source_state_t *st = (source && source->format) ? source->format->_state : NULL;
+        ret = icy_send (client, &ebml_client_data->icy, st ? &st->icy : NULL,
+                        ebml_client_data->header->data + ebml_client_data->header_pos, len);
+    }
+    else
     ret = client_send_bytes (client, 
                              ebml_client_data->header->data + ebml_client_data->header_pos,
                              len);
@@ -174,6 +195,12 @@ static int ebml_write_buf_to_client (client_t *client)
     if (ebml_client_data->header && ebml_client_data->header_pos != ebml_client_data->header->len)
     {
         return send_ebml_header (client);
+    }
+    else if (ebml_client_data->icy.interval)
+    {
+        source_t *source = client->shared_data;
+        ebml_source_state_t *st = (source && source->format) ? source->format->_state : NULL;
+        return icy_write_queue (client, &ebml_client_data->icy, st ? &st->icy : NULL);
     }
     else
     {
@@ -203,6 +230,8 @@ static refbuf_t *ebml_get_buffer (source_t *source)
             if (ebml_source_state->header == NULL)
             {
                 ebml_source_state->header = refbuf;
+                media_info_rate_init (source, &ebml_source_state->rate);
+                media_info_webm_header (source, (const unsigned char *)refbuf->data, refbuf->len, &ebml_source_state->rate);
                 if (refbuf->len >= 4)
                 {
                     INFO1("EBML source header captured: %d bytes", refbuf->len);
@@ -213,6 +242,7 @@ static refbuf_t *ebml_get_buffer (source_t *source)
                 continue;
             }
 
+            media_info_webm_scan (source, &ebml_source_state->rate, (const unsigned char *)refbuf->data, refbuf->len);
             if (ebml_last_was_sync(ebml_source_state->ebml))
             {
                 refbuf->flags |= SOURCE_BLOCK_SYNC;
@@ -235,6 +265,7 @@ static refbuf_t *ebml_get_buffer (source_t *source)
                 return NULL;
             }
             format->read_bytes += bytes;
+            rate_add (source->in_bitrate, bytes, source->client->worker->current_time.tv_sec);   /* incoming_bitrate */
             ret = ebml_wrote (ebml_source_state->ebml, bytes);
             if (ret != bytes) {
                 ERROR0 ("Problem processing stream");
@@ -266,10 +297,17 @@ static int ebml_create_client_data (format_plugin_t *format, mc_http_t *http, cl
     }
     client->format_data = ebml_client_data;
     client->free_client_data = ebml_free_client_data;
+    icy_cli_prepare (client);
 
-    if (client->refbuf == NULL)
-        client->refbuf = refbuf_new (4096);
-    return format_client_headers (format, http, client);
+    /* 2026-12-09: no client->refbuf here. An empty 4096 byte refbuf was queued behind the
+     * HTTP headers and sent to every listener as uninitialised data right after the EBML
+     * header (players saw "0x00 invalid as first byte of an EBML number"). Like Ogg/MP3, the
+     * listener starts on the source queue once the header has gone out. */
+    {
+        int r = format_client_headers (format, http, client);
+        if (r >= 0 && ebml_client_data) icy_cli_setup (client, http, &ebml_client_data->icy);
+        return r;
+    }
 }
 
 
@@ -279,6 +317,7 @@ static void ebml_free_client_data (client_t *client)
     ebml_client_data_t *ebml_client_data = client->format_data;
 
     refbuf_release (ebml_client_data->header);
+    icy_cli_free (&ebml_client_data->icy);
     free (client->format_data);
     client->format_data = NULL;
 }

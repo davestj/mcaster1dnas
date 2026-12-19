@@ -106,5 +106,5 @@ For the complete GNU General Public License v2, see the [COPYING](COPYING) file 
 ---
 
 **Last Updated:** February 14, 2026
-**Version:** 2.5.0
+**Version:** 3.0.0
 **SPDX-License-Identifier:** GPL-2.0-only

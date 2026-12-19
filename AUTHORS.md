@@ -220,5 +220,5 @@ We stand on the shoulders of giants and maintain their vision of **free, open so
 ---
 
 **Last Updated:** February 14, 2026
-**Mcaster1DNAS Version:** 2.5.0
+**Mcaster1DNAS Version:** 3.0.0
 **License:** GNU GPL v2

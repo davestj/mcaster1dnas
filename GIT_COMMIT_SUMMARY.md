@@ -31,8 +31,6 @@ Documentation:
 - Updated README.md, ChangeLog, TODO.md
 
 Breaking Changes: None (100% backward compatible)
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ---
@@ -70,8 +68,6 @@ Documentation:
 - Complete protocol specification (ICY2_PROTOCOL_SPEC.md)
 - Implementation architecture (ICY2_SIMPLIFIED_PLAN.md)
 - Client/server guidelines and examples
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ```
@@ -106,8 +102,6 @@ Documentation:
 - Complete usage guide (YAML_IMPLEMENTATION.md)
 - Migration from XML instructions
 - All templates with inline comments
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ```
@@ -137,8 +131,6 @@ Testing:
 - Verified HTTPS source connections on port 9443
 - Confirmed certificate handling
 - Validated source authentication over HTTPS
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ```
@@ -170,8 +162,6 @@ Use Cases:
 - Debug why streams don't appear in directories
 - Monitor YP server health proactively
 - Track historical YP transactions
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ```
@@ -197,8 +187,6 @@ Admin Interface:
 - Improved mobile responsiveness
 - Better error handling
 - Consistent styling across pages
-
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
 
 ---
@@ -216,7 +204,7 @@ Add complete ICY-META v2.1+ protocol support with auto-detection,
 29+ metadata fields, and seamless ICY 1.x fallback. Includes dedicated
 icy2_meta.c/h module and complete specification documentation.
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 
 # Commit 2: YAML Configuration
 git add src/cfgfile_yaml.* conf/mcaster1*.yaml.in YAML_IMPLEMENTATION.md configure.ac
@@ -226,7 +214,7 @@ Add complete YAML configuration parser with auto-detection, libyaml
 integration, and four comprehensive templates. 100% feature parity
 with XML configuration.
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 
 # Commit 3: HTTPS Encoder Support
 git add src/connection.c
@@ -235,7 +223,7 @@ git commit -m "feat(ssl): Add HTTPS/SSL source encoder support with auto-detecti
 Enable encoders to send streams via HTTPS with automatic SSL/TLS
 detection. Works on any port with no configuration changes required.
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 
 # Commit 4: YP Connection Logging
 git add src/yp.c src/admin.c YP_LOGGING_FEATURE.md admin/logs.xsl
@@ -244,7 +232,7 @@ git commit -m "feat(logging): Add YP connection logging and tabbed logs interfac
 Add per-YP-server logging capability for directory debugging. Includes
 new tabbed logs interface with 4 tabs and session persistence.
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 
 # Commit 5: Documentation Updates
 git add README.md ChangeLog TODO.md
@@ -253,7 +241,7 @@ git commit -m "docs: Update documentation for v2.6.0 features
 Update README, ChangeLog, and TODO with ICY-META v2.1+ protocol,
 YAML configuration, HTTPS encoders, and enhanced UI features.
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 ```
 
 ---

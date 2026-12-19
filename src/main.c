@@ -71,6 +71,7 @@
 #include "refbuf.h"
 #include "client.h"
 #include "slave.h"
+#include "rtmp.h"
 #include "stats.h"
 #include "logging.h"
 #include "xslt.h"
@@ -412,8 +413,10 @@ void server_process (void)
         fclose (stdout);
         fclose (stderr);
     }
+    rtmp_initialize();          /* 2026-12-09: RTMP ingest (off unless rtmp: port is set) */
     slave_initialize();
     INFO0("Shutting down");
+    rtmp_shutdown();
     auth_shutdown();
 }
 

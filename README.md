@@ -1,7 +1,7 @@
 # Mcaster1DNAS - Digital Network Audio Server
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
-[![Version](https://img.shields.io/badge/version-2.5.2--dev-brightgreen.svg)](https://github.com/davestj/mcaster1dnas/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0-brightgreen.svg)](https://github.com/davestj/mcaster1dnas/releases)
 [![Build Status](https://img.shields.io/badge/build-passing-success.svg)](https://github.com/davestj/mcaster1dnas)
 [![Last Commit](https://img.shields.io/github/last-commit/davestj/mcaster1dnas)](https://github.com/davestj/mcaster1dnas/commits/main)
 [![Language: C](https://img.shields.io/badge/language-C-blue.svg)](https://github.com/davestj/mcaster1dnas)
@@ -9,6 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20BSD%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](https://github.com/davestj/mcaster1dnas)
 [![ICY-META](https://img.shields.io/badge/ICY--META-v2.2-purple.svg)](ICY2_PROTOCOL_SPEC.md)
 [![YAML Config](https://img.shields.io/badge/config-YAML%20%7C%20XML-yellow.svg)](YAML_IMPLEMENTATION.md)
+[![RTMP](https://img.shields.io/badge/ingest-RTMP%20%7C%20Icecast-orange.svg)](CHANGELOG.md)
 [![SSL Gen](https://img.shields.io/badge/SSL-built--in%20cert%20gen-green.svg)](docs/SSL_CERT_GENERATION.md)
 
 ### Windows GUI & IDE
@@ -38,6 +39,16 @@
 [![ICY-META v2.2](https://img.shields.io/badge/protocol-ICY--META_v2.2-purple.svg)](ICY2_PROTOCOL_SPEC.md)
 
 ---
+
+
+## What's new in 3.0.0 (December 18, 2026)
+
+- **RTMP ingest:** publish live video with `rtmp://host:<port>/live/<mount>?pass=<source password>`;
+  served as FLV, played by the built-in web player and VLC. Config: `rtmp: { port, bind-address, source-port }`.
+- **Video stats:** source protocol, video codec, size, fps and measured kbps per mount.
+- **YP logging:** one log per directory, every add / touch / remove / failure explained, hourly summary.
+- **Admin Logs:** newest first, Live tail, 100 to 3000 lines.
+- Full list: [CHANGELOG.md](CHANGELOG.md). Versioning: [VERSION_MANAGEMENT.md](VERSION_MANAGEMENT.md).
 
 ## 📻 Overview
 
@@ -556,7 +567,6 @@ Comprehensive documentation is available:
 - **[CLOCK_AND_LOADTIME.md](CLOCK_AND_LOADTIME.md)** - Live clock and performance metrics
 
 ### Windows Development
-- **[CLAUDE-RESUME-WINDOWS-DEV.md](CLAUDE-RESUME-WINDOWS-DEV.md)** - Windows dev branch state, file index, build commands
 
 ### Implementation Plans
 - **[ICY2_SIMPLIFIED_PLAN.md](ICY2_SIMPLIFIED_PLAN.md)** - ICY2 implementation architecture
@@ -804,7 +814,11 @@ Mcaster1DNAS stands on the shoulders of giants. We thank:
 
 ## 🌟 Features Roadmap
 
-### Current Version (2.5.2-dev)
+### Current Version (3.0.0)
+✅ **New in 3.0.0:** RTMP live video ingest (FLV), video in the web player, ICY titles in video streams
+✅ **New in 3.0.0:** per mount protocol / video codec / size / fps / bitrate stats
+✅ **New in 3.0.0:** rebuilt YP directory logging (per directory, every event, hourly summary)
+✅ **New in 3.0.0:** admin Logs with newest first, Live tail and 100 to 3000 lines
 ✅ Modern HTML5/CSS3 web interface with shared header/footer templates
 ✅ Interactive help tooltips
 ✅ Live clock and page load metrics

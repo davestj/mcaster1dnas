@@ -4,7 +4,9 @@ Features, improvements, and tasks planned for future releases.
 
 ---
 
-## 🎯 Current Version: 2.5.2-beta (Windows Beta Release)
+## 🎯 Current Version: 3.0.0 (December 18, 2026: RTMP ingest, YP logging, admin live log tail)
+
+Previous: 2.5.2-beta (Windows Beta Release)
 
 ### 🧪 In Testing - v2.6.0 Features (Alpha/RC1)
 
@@ -717,7 +719,7 @@ Have ideas for features? Contact us:
 
 ---
 
-**Last Updated:** February 24, 2026
-**Current Version:** 2.5.2-beta (Windows Beta Release)
+**Last Updated:** December 18, 2026
+**Current Version:** 3.0.0 (Linux; the Windows build is still 2.5.2-beta)
 **Next Release:** 2.6.1 (Q2 2026 - Podcast Features)
 **Following Release:** 2.6.2 (Q3 2026 - Security & Authentication)

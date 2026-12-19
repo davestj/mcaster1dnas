@@ -1,0 +1,45 @@
+---
+# Mcaster1DNAS Minimal Configuration (YAML)
+# Bare minimum settings to get the server running
+
+location: "Earth"
+admin: "admin@localhost"
+hostname: "localhost"
+
+authentication:
+  source-password: "hackme"
+  admin-user: "admin"
+  admin-password: "hackme"
+
+limits:
+  clients: 100
+  sources: 2
+
+listen-sockets:
+  - port: 8000
+
+# ==============================================================================
+# RTMP INGEST
+# ==============================================================================
+# Publish with OBS / vMix / ffmpeg:  server rtmp://<host>:1935/live
+#                                    stream key <mount>?pass=<source password>   (optional &user=<source user>)
+# The stream goes on air on /<mount> as FLV (H.264 / AAC); listeners play http(s)://<host>:<port>/<mount>.
+# port 0 (or no rtmp: block) = off. source-port = a plain HTTP listen port of this server (default: the first
+# one without SSL). Read at start up: restart the server to change these.
+rtmp:
+  port: 1935
+  bind-address: "0.0.0.0"
+  # source-port: 8000
+
+paths:
+  basedir: "/var/www/mcaster1.com/mcaster1dnas/build"
+  logdir: "/var/www/mcaster1.com/mcaster1dnas/build/var/log/mcaster1dnas"
+  webroot: "/var/www/mcaster1.com/mcaster1dnas/build/share/mcaster1dnas/web"
+  adminroot: "/var/www/mcaster1.com/mcaster1dnas/build/share/mcaster1dnas/admin"
+
+logging:
+  accesslog:
+    name: "access.log"
+  errorlog:
+    name: "error.log"
+    level: "info"

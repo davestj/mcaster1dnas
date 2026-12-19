@@ -1153,6 +1153,14 @@ static int command_metadata (client_t *client, source_t *source, int response)
                 stats_event_time (source->mount, "metadata_updated", STATS_GENERAL);
                 stream_updated = 1;
             }
+            /* 2026-12-10: artist + title given separately: the directory / now playing line is
+             * "Artist - Title" (it was the title alone). */
+            if (artist && *artist && title && *title)
+            {
+                char yp_song[1024];
+                snprintf (yp_song, sizeof (yp_song), "%s - %s", artist, title);
+                stats_event (source->mount, "yp_currently_playing", yp_song);
+            }
 
             if (plugin->set_tag)
             {
@@ -1343,6 +1351,26 @@ static int command_stats (client_t *client, const char *filename)
 }
 
 
+/* 2026-12-18 (Dave): the log viewer only ever needs the newest lines. Returns where the last
+ * max_lines lines of buf[0..len) start (the whole buffer when it has fewer). */
+#define LOG_VIEW_MAX_LINES 3000     /* 2026-12-18 Dave: viewer offers up to 3000 */
+static size_t log_tail_start (const char *buf, size_t len, int max_lines)
+{
+    size_t i = len;
+    int lines = 0;
+    if (len == 0 || max_lines <= 0)
+        return 0;
+    if (buf[i-1] == '\n')
+        i--;                    /* a final newline does not start a line */
+    while (i > 0)
+    {
+        if (buf[i-1] == '\n' && ++lines >= max_lines)
+            return i;
+        i--;
+    }
+    return 0;
+}
+
 static int command_list_log (client_t *client, int response)
 {
     refbuf_t *content;
@@ -1359,6 +1387,12 @@ static int command_list_log (client_t *client, int response)
     if (level < 0 || level > 4)
         level = -1;      // let log subsys to choose
 
+    /* &lines=N (1..3000), default 1000, most 3000 */
+    const char *lines_arg = httpp_get_query_param (client->parser, "lines");
+    int max_lines = lines_arg ? atoi (lines_arg) : 1000;
+    if (max_lines <= 0 || max_lines > LOG_VIEW_MAX_LINES)
+        max_lines = LOG_VIEW_MAX_LINES;
+
     config = config_get_config ();
     if (strcmp (logname, "startup") == 0)
         log = 0;
@@ -1370,30 +1404,80 @@ static int command_list_log (client_t *client, int response)
         log = config->playlist_log.logid;
     else if (strcmp (logname, "yplog") == 0)
     {
-        /* YP log is written to disk, read it directly from file */
-        char yp_log_path[512];
-        FILE *fp;
-        long file_size;
+        /* YP logs are written to disk, one per directory (yp-logfile). 2026-12-18: show the
+         * end (last 128 KB) of EVERY configured directory's log, or just one with &yp=N
+         * (0 = first directory). Was: always <log_dir>/yp-health.log, read whole. */
+        const char *yp_arg = httpp_get_query_param (client->parser, "yp");
+        int only = yp_arg ? atoi (yp_arg) : -1;
+        const long tail_max = 512 * 1024;   /* about 3700 YP lines, enough for 3000 */
+        size_t cap = 0, used = 0;
+        char *all = NULL;
+        int i;
 
-        snprintf (yp_log_path, sizeof(yp_log_path), "%s/yp-health.log", config->log_dir ? config->log_dir : "./logs");
-        fp = fopen (yp_log_path, "rb");
-        if (fp == NULL)
+        for (i = 0; i < config->num_yp_directories; i++)
+        {
+            char path[512], head[1200];
+            FILE *fp;
+            long file_size, from;
+
+            if (only >= 0 && i != only)
+                continue;
+            if (config->yp_logfile[i])
+                snprintf (path, sizeof path, "%s", config->yp_logfile[i]);
+            else
+                snprintf (path, sizeof path, "%s/yp-health.log", config->log_dir ? config->log_dir : "./logs");
+            fp = fopen (path, "rb");
+            if (fp)
+            {
+                fseek (fp, 0, SEEK_END);
+                file_size = ftell (fp);
+            }
+            else
+                file_size = -1;
+            from = file_size > tail_max ? file_size - tail_max : 0;
+            int hl = snprintf (head, sizeof head, "%s===== %s  (log %s, %s%ld KB, newest %d lines max) =====\n",
+                    used ? "\n" : "", config->yp_url[i] ? config->yp_url[i] : "?", path,
+                    file_size < 0 ? "NOT FOUND " : (from ? "last 512 KB of " : ""), file_size < 0 ? 0 : file_size / 1024, max_lines);
+            if (hl < 0) hl = 0;
+            if ((size_t)hl >= sizeof head) hl = sizeof head - 1;
+            size_t need = used + hl + (file_size > 0 ? (size_t)(file_size - from) : 0) + 1;
+            if (need > cap)
+            {
+                char *n = realloc (all, need);
+                if (n == NULL) { if (fp) fclose (fp); break; }
+                all = n;
+                cap = need;
+            }
+            memcpy (all + used, head, hl);
+            used += hl;
+            if (fp)
+            {
+                fseek (fp, from, SEEK_SET);
+                if (from)
+                {   /* start at a whole line */
+                    int c;
+                    while ((c = fgetc (fp)) != EOF && c != '\n')
+                        ;
+                }
+                size_t got = fread (all + used, 1, cap - used - 1, fp);
+                size_t skip = log_tail_start (all + used, got, max_lines);   /* newest N lines of this directory */
+                if (skip)
+                    memmove (all + used, all + used + skip, got - skip);
+                used += got - skip;
+                fclose (fp);
+            }
+        }
+        if (all == NULL)
         {
             config_release_config();
-            WARN1 ("YP log file not found: %s", yp_log_path);
+            WARN0 ("no YP directories / YP logs configured");
             return client_send_400 (client, "YP log not available");
         }
-
-        /* Get file size */
-        fseek (fp, 0, SEEK_END);
-        file_size = ftell (fp);
-        fseek (fp, 0, SEEK_SET);
-
-        /* Read entire file into buffer */
-        content = refbuf_new (file_size + 1);
-        content->len = fread (content->data, 1, file_size, fp);
-        content->data[content->len] = '\0';
-        fclose (fp);
+        content = refbuf_new (used + 1);
+        memcpy (content->data, all, used);
+        content->data[used] = '\0';
+        content->len = used;
+        free (all);
 
         config_release_config();
 
@@ -1429,6 +1513,15 @@ static int command_list_log (client_t *client, int response)
     }
     content = refbuf_new (len+1);
     log_contents (log, level, &content->data, &content->len);
+    {
+        size_t skip = log_tail_start (content->data, content->len, max_lines);
+        if (skip)
+        {
+            memmove (content->data, content->data + skip, content->len - skip);
+            content->len -= skip;
+            content->data[content->len] = '\0';
+        }
+    }
 
     config_release_config();
 

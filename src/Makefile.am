@@ -15,7 +15,8 @@ mcaster1_SOURCES = cfgfile.c main.c logging.c sighandler.c connection.c global.c
     xslt.c fserve.c event.c admin.c md5.c \
     format.c format_ogg.c format_mp3.c format_midi.c format_flac.c format_ebml.c format_opus.c \
     auth.c auth_htpasswd.c auth_url.c format_kate.c format_skeleton.c mpeg.c flv.c \
-    songdata_api.c songdata_api.h
+    songdata_api.c songdata_api.h \
+    format_flv.c format_flv.h rtmp.c rtmp.h media_info.c media_info.h icy_inject.c icy_inject.h
 
 mcaster1_DEPENDENCIES = \
     net/libmcnet.la \

@@ -11,6 +11,7 @@ dist_web_DATA = status.xsl \
                 header.xsl footer.xsl \
                 style.css \
                 mcaster-utils.js \
+                mcaster-flv.js \
                 auth.xsl \
                 server_version.xsl \
                 credits.xsl \
@@ -24,4 +25,8 @@ dist_web_DATA = status.xsl \
                 favicon-32x32.png \
                 apple-touch-icon.png \
                 android-chrome-192x192.png \
-                android-chrome-512x512.png
+                android-chrome-512x512.png \
+                favicon.svg \
+                generate-favicon.html \
+                mcaster1-modern.css \
+                songdata.xsl

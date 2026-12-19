@@ -36,6 +36,7 @@ struct _mount_proxy;
 #define FORMAT_TYPE_MP4             4
 #define FORMAT_TYPE_EBML            5
 #define FORMAT_TYPE_USAC            6   // USAC/LOAS framed aac
+#define FORMAT_TYPE_FLV             7   // FLV (RTMP ingest), 2026-12-09
 
 
 typedef struct _format_plugin_tag format_plugin_t;

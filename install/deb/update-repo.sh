@@ -16,7 +16,7 @@
 set -euo pipefail
 
 REPO="${REPO:-/var/www/mcaster1.com/html/repos/debian}"
-GPG_KEY="${GPG_KEY:-939D89481C7B121E}"
+GPG_KEY="${GPG_KEY:-A1E1FFEDC7E79F5B}"   # Keysmith Debian Package Signing 2026 (old: 939D89481C7B121E)
 
 echo "Mcaster1DNAS Repo Update"
 echo "  Repo: ${REPO}"

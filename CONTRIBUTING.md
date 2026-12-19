@@ -496,4 +496,4 @@ Your contributions help make open source streaming better for everyone.
 ---
 
 **Last Updated:** February 14, 2026
-**Mcaster1DNAS Version:** 2.5.0
+**Mcaster1DNAS Version:** 3.0.0

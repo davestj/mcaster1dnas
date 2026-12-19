@@ -55,6 +55,7 @@
 #include "cfgfile.h"
 #include "util.h"
 #include "source.h"
+#include "media_info.h"
 #include "format.h"
 #include "fserve.h"
 #include "auth.h"
@@ -1736,6 +1737,7 @@ void source_init (source_t *source)
     source->stats = stats_lock (source->stats, source->mount);
     stats_set_flags (source->stats, "slow_listeners", "0", STATS_COUNTERS);
     stats_set (source->stats, "server_type", source->format->contenttype);
+    media_info_source_protocol (source);      /* 2026-12-10: rtmp / https / http / relay */
     stats_set_flags (source->stats, "listener_peak", "0", STATS_COUNTERS);
     stats_set_args (source->stats, "listener_peak", "%lu", source->peak_listeners);
     stats_set_flags (source->stats, "listener_connections", "0", STATS_COUNTERS);
@@ -2923,7 +2925,7 @@ int source_add_listener (const char *mount, mount_proxy *mountinfo, client_t *cl
         {
             stream_bitrate  = 8 * rate_avg (source->in_bitrate);
 
-            if (max_bandwidth)
+            if (max_bandwidth > 0)      /* 2026-12-09: -1 (or 0) = unlimited, as the sample configs document */
             {
                 int64_t global_rate = (int64_t)8 * global_getrate_avg (global.out_bitrate);
 

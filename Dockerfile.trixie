@@ -1,0 +1,8 @@
+FROM localhost/mc1-build:trixie AS build
+COPY . /src
+WORKDIR /src
+RUN find . -name "*.o" -delete 2>/dev/null; autoreconf -fi && ./configure && make
+FROM docker.io/library/debian:trixie-slim AS rt
+RUN apt-get update && apt-get install -y --no-install-recommends libxml2 libxslt1.1 libvorbis0a libvorbisenc2 libtheora0 libssl3 libcurl4 ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src /app
+WORKDIR /app

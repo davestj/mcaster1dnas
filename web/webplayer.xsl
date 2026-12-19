@@ -129,6 +129,16 @@
             margin-bottom: 0.3rem;
         }
 
+        /* ── Video panel (video mounts: FLV over RTMP, WebM) 2026-12-10 ── */
+        .video-wrap { position: relative; margin: 0.6rem 0 0.2rem; background: #000; border-radius: 6px;
+            overflow: hidden; border: 1px solid rgba(8, 145, 178, 0.35); aspect-ratio: 16 / 9; }
+        .video-wrap video { width: 100%; height: 100%; display: block; background: #000; object-fit: contain; }
+        .video-wrap .video-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            color: #94a3b8; font-size: 0.85rem; text-align: center; padding: 1rem; pointer-events: none; }
+        .video-wrap .video-fs { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff;
+            border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 3px 8px; font-size: 0.75rem; cursor: pointer; }
+        .player-error { color: #fca5a5; font-size: 0.78rem; margin-top: 0.3rem; min-height: 1em; }
+
         /* ── LED Ticker Display (amber — public player) ── */
         .media-display {
             position: relative;
@@ -785,6 +795,14 @@
                         </div>
                     </div>
 
+                    <!-- Video panel: shown by JS for video mounts -->
+                    <div class="video-wrap" id="videoWrap" hidden="hidden">
+                        <video id="streamVideo" playsinline="playsinline" preload="none"></video>
+                        <div class="video-msg" id="videoMsg">Press play to watch</div>
+                        <button type="button" class="video-fs" id="videoFs" title="Full screen"><i class="fas fa-expand"></i></button>
+                    </div>
+                    <div class="player-error" id="playerError"></div>
+
                     <!-- LED Ticker Display -->
                     <div class="media-display">
                         <div class="display-header">
@@ -883,17 +901,19 @@
                         <div class="stream-info">
                             <div class="info-card">
                                 <div class="info-label">Format</div>
-                                <div class="info-value">
+                                <div class="info-value" id="formatValue">
                                     <i class="fas fa-file-audio"></i>
                                     <xsl:choose>
-                                        <xsl:when test="//source/server_type = 'audio/mpeg'">MP3</xsl:when>
-                                        <xsl:when test="//source/server_type = 'audio/aacp'">AAC+</xsl:when>
+                                        <xsl:when test="contains(//source/server_type, 'mpeg')">MP3</xsl:when>
+                                        <xsl:when test="contains(//source/server_type, 'aacp')">AAC+</xsl:when>
                                         <xsl:when test="contains(//source/server_type, 'aac')">AAC</xsl:when>
                                         <xsl:when test="contains(//source/server_type, 'ogg')">
                                             <xsl:choose>
-                                                <xsl:when test="//source/subtype = 'Vorbis'">Ogg Vorbis</xsl:when>
+                                                <xsl:when test="contains(//source/server_type, 'flac') or //source/FLAC_version">Ogg FLAC</xsl:when>
+                                                <xsl:when test="contains(//source/server_type, 'opus')">Ogg Opus</xsl:when>
+                                                <xsl:when test="contains(//source/server_type, 'vorbis') or //source/subtype = 'Vorbis'">Ogg Vorbis</xsl:when>
                                                 <xsl:when test="//source/subtype">Ogg <xsl:value-of select="//source/subtype"/></xsl:when>
-                                                <xsl:otherwise>Opus</xsl:otherwise>
+                                                <xsl:otherwise>Ogg</xsl:otherwise>
                                             </xsl:choose>
                                         </xsl:when>
                                         <xsl:otherwise><xsl:value-of select="//source/server_type"/></xsl:otherwise>
@@ -903,7 +923,7 @@
 
                             <div class="info-card">
                                 <div class="info-label">Bitrate</div>
-                                <div class="info-value">
+                                <div class="info-value" id="bitrateValue">
                                     <i class="fas fa-tachometer-alt"></i>
                                     <xsl:choose>
                                         <xsl:when test="//source/bitrate"><xsl:value-of select="//source/bitrate"/> kbps</xsl:when>
@@ -915,7 +935,7 @@
 
                             <div class="info-card">
                                 <div class="info-label">Sample Rate</div>
-                                <div class="info-value">
+                                <div class="info-value" id="samplerateValue">
                                     <i class="fas fa-wave-square"></i>
                                     <xsl:choose>
                                         <xsl:when test="//source/mpeg_samplerate"><xsl:value-of select="//source/mpeg_samplerate"/> Hz</xsl:when>
@@ -927,7 +947,7 @@
 
                             <div class="info-card">
                                 <div class="info-label">Channels</div>
-                                <div class="info-value">
+                                <div class="info-value" id="channelsValue">
                                     <i class="fas fa-volume-up"></i>
                                     <xsl:choose>
                                         <xsl:when test="//source/mpeg_channels = '2' or //source/audio_channels = '2'">Stereo</xsl:when>
@@ -959,6 +979,19 @@
                                         <xsl:otherwise>0</xsl:otherwise>
                                     </xsl:choose>
                                 </div>
+                            </div>
+                            <!-- 2026-12-10: protocol + video details (filled from status-json) -->
+                            <div class="info-card">
+                                <div class="info-label">Source</div>
+                                <div class="info-value" id="protocolValue"><i class="fas fa-plug"></i> &#8212;</div>
+                            </div>
+                            <div class="info-card" id="videoCard" hidden="hidden">
+                                <div class="info-label">Video</div>
+                                <div class="info-value" id="videoValue"><i class="fas fa-film"></i> &#8212;</div>
+                            </div>
+                            <div class="info-card" id="audioCard">
+                                <div class="info-label">Audio</div>
+                                <div class="info-value" id="audioValue"><i class="fas fa-music"></i> &#8212;</div>
                             </div>
                         </div><!-- /stream-info -->
                     </div><!-- /tab-stats -->
@@ -1075,6 +1108,7 @@
 
     </div><!-- /page-layout -->
 
+    <script src="/mcaster-flv.js"></script>
     <!-- XSLT config vars: outside CDATA so XSLT processor evaluates them -->
     <script>
         var streamUrl  = '<xsl:value-of select="//source/@mount"/>';
@@ -1091,8 +1125,32 @@
         // Player state
         let audioElement = document.getElementById('streamAudio');
         let isPlaying    = false;
+
+        // 2026-12-10: video mounts (FLV from RTMP, WebM) play in a <video>; FLV goes through mcaster-flv.js
+        const videoEl  = document.getElementById('streamVideo');
+        const isVideo  = /video|flv|webm|matroska/i.test(streamType);
+        const isFlv    = /flv/i.test(streamType);
+        let flvPlayer  = null;
+        let retryTimer = null;
+        if (isVideo && videoEl) {
+            audioElement = videoEl;
+            document.getElementById('videoWrap').hidden = false;
+            document.getElementById('videoFs').addEventListener('click', function () {
+                var w = document.getElementById('videoWrap');
+                if (document.fullscreenElement) document.exitFullscreen();
+                else if (w.requestFullscreen) w.requestFullscreen();
+                else if (videoEl.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
+            });
+            videoEl.addEventListener('dblclick', function () { document.getElementById('videoFs').click(); });
+        }
+        function setError(msg) { var e = document.getElementById('playerError'); if (e) e.textContent = msg || ''; }
+        function setVideoMsg(msg) {
+            var m = document.getElementById('videoMsg');
+            if (m) { m.textContent = msg || ''; m.style.display = msg ? 'flex' : 'none'; }
+        }
         let audioContext = null;
         let analyser     = null;
+        let analyserR    = null;
         let source       = null;
         let vuMeterInterval = null;
 
@@ -1164,24 +1222,54 @@
 
             audioElement.addEventListener('waiting', showBuffering);
             audioElement.addEventListener('canplay', hideBuffering);
+            audioElement.addEventListener('playing', function () { hideBuffering(); setVideoMsg(''); setError(''); });
 
             audioElement.addEventListener('error', function() {
+                if (!isPlaying || isFlv) return;      // FLV errors come from the FLV player; a stop clears src
                 hideBuffering();
                 document.getElementById('statusText').textContent = 'ERROR';
-                alert('Stream playback error. Please try again.');
+                setError('Stream playback error: reconnecting\u2026');
+                scheduleRetry();
             });
         }
 
         // ── Playback controls ─────────────────────────────────────────────────
+        function scheduleRetry() {
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(function () { retryTimer = null; if (isPlaying) playStream(); }, 3000);
+        }
+
         function playStream() {
+            setError('');
             showBuffering();
             if (audioContext && audioContext.state === 'suspended') audioContext.resume();
-            audioElement.load();
-            audioElement.play().catch(function(err) {
-                hideBuffering();
-                console.error('Playback failed:', err);
-                alert('Unable to play stream. Please check your browser settings.');
-            });
+            if (isFlv) {
+                if (!window.Mc1Flv || !Mc1Flv.supported) {
+                    hideBuffering();
+                    setError('This browser cannot play this video stream (no Media Source support).');
+                    return;
+                }
+                if (flvPlayer) flvPlayer.stop();
+                setVideoMsg('Connecting\u2026');
+                flvPlayer = Mc1Flv.play(videoEl, streamUrl, {
+                    onError: function (msg) {
+                        console.warn('FLV player:', msg);
+                        hideBuffering();
+                        if (/cannot play|Not an FLV/.test(msg)) { setError(msg); isPlaying = false; return; }
+                        setError('Stream interrupted (' + msg + '): reconnecting\u2026');
+                        scheduleRetry();
+                    }
+                });
+            } else {
+                // live stream: fresh connection each time (no stale buffer after a stop)
+                audioElement.src = streamUrl + (streamUrl.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now();
+                if (isVideo) setVideoMsg('Connecting\u2026');
+                audioElement.play().catch(function(err) {
+                    hideBuffering();
+                    console.error('Playback failed:', err);
+                    setError('Unable to start the stream: press play again.');
+                });
+            }
             isPlaying = true;
             if (streamTitle) startTabTicker(streamTitle);
             else updateDocumentTitle();
@@ -1189,12 +1277,17 @@
 
         function pauseStream() { audioElement.pause(); isPlaying = false; }
 
+        // Stop = drop the connection (a live stream cannot be rewound; currentTime = 0 threw on live streams)
         function stopStream() {
-            audioElement.pause();
-            audioElement.currentTime = 0;
             isPlaying = false;
+            if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+            if (flvPlayer) { flvPlayer.stop(); flvPlayer = null; }
+            try { audioElement.pause(); audioElement.removeAttribute('src'); audioElement.load(); } catch (e) {}
+            hideBuffering();
+            if (isVideo) setVideoMsg('Stopped');
             document.getElementById('statusText').textContent = 'STOPPED';
             stopVUMeters();
+            stopTabTicker();
         }
 
         function adjustVolume() {
@@ -1441,8 +1534,9 @@
                     if (!src) return;
 
                     // Update song title + ticker + music links
-                    var newTitle  = src.title || src.yp_currently_playing || '';
                     var newArtist = src.artist || '';
+                    var newTitle  = (newArtist && src.title) ? newArtist + ' - ' + src.title
+                                  : (src.yp_currently_playing || src.title || '');
                     var titleEl   = document.getElementById('currentTitle');
 
                     if (titleEl && newTitle && titleEl.textContent !== newTitle) {
@@ -1474,24 +1568,63 @@
                         pEl.innerHTML = '<i class="fas fa-chart-line"></i> ' + (src.listener_peak || 0);
                     }
 
+                    updateLiveStats(src);
+
                     // Update notice board
                     updateNoticeBoard(src);
                 })
                 .catch(function(err) { console.warn('Metadata poll failed:', err); });
         }
 
+        // ── Live stream details from status-json (2026-12-10 fields) ──────────
+        function setCard(id, icon, text) {
+            var el = document.getElementById(id);
+            if (el) el.innerHTML = '<i class="fas ' + icon + '"></i> ' + escapeHtml(String(text));
+        }
+        function updateLiveStats(src) {
+            var proto = { rtmp: 'RTMP', https: 'HTTPS', http: 'HTTP', shoutcast: 'SHOUTcast', relay: 'Relay' }[src.source_protocol] || src.source_protocol;
+            if (proto) setCard('protocolValue', 'fa-plug', proto + (src.source_method && src.source_method !== 'RTMP' ? ' (' + src.source_method + ')' : ''));
+            var cont = { flv: 'FLV', webm: 'WebM', matroska: 'Matroska', ogg: 'Ogg', adts: 'AAC', mpeg: 'MPEG' }[src.container] || src.container;
+            var fmt = [cont, src.video_codec, src.audio_codec].filter(Boolean).join(' \u00b7 ');
+            if (fmt) setCard('formatValue', isVideo ? 'fa-file-video' : 'fa-file-audio', fmt);
+            var kb = src.bitrate || src.ice_bitrate;
+            if (kb && kb !== '0' && kb !== 0) setCard('bitrateValue', 'fa-tachometer-alt', kb + ' kbps');
+            var sr = src.audio_samplerate || src.mpeg_samplerate;
+            if (sr && sr !== '0' && sr !== 0) setCard('samplerateValue', 'fa-wave-square', sr + ' Hz');
+            var ch = String(src.audio_channels || src.mpeg_channels || '');
+            if (ch && ch !== '0') setCard('channelsValue', 'fa-volume-up', ch === '2' ? 'Stereo' : ch === '1' ? 'Mono' : ch + ' ch');
+            if (src.video_codec) {
+                document.getElementById('videoCard').hidden = false;
+                var v = src.video_codec;
+                if (src.video_width && src.video_height) v += ' ' + src.video_width + '\u00d7' + src.video_height;
+                if (src.video_fps) v += ' ' + src.video_fps + ' fps';
+                if (src.video_kbps) v += ' \u00b7 ' + src.video_kbps + ' kbps';
+                setCard('videoValue', 'fa-film', v);
+            }
+            if (src.audio_codec) {
+                var a = src.audio_codec;
+                if (src.audio_kbps) a += ' \u00b7 ' + src.audio_kbps + ' kbps';
+                setCard('audioValue', 'fa-music', a);
+            }
+        }
+
         // ── VU Meters ─────────────────────────────────────────────────────────
         function startVUMeters() {
             if (!audioContext) {
                 try {
+                    // 2026-12-10: real left / right meters (the old code split ONE mono buffer in halves)
                     audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    analyser = audioContext.createAnalyser();
-                    analyser.fftSize = 2048;
-                    analyser.smoothingTimeConstant = 0.4;
+                    analyser  = audioContext.createAnalyser();
+                    analyserR = audioContext.createAnalyser();
+                    analyser.fftSize = analyserR.fftSize = 2048;
+                    analyser.smoothingTimeConstant = analyserR.smoothingTimeConstant = 0.4;
                     if (!source) {
                         source = audioContext.createMediaElementSource(audioElement);
-                        source.connect(analyser);
-                        analyser.connect(audioContext.destination);
+                        var split = audioContext.createChannelSplitter(2);
+                        source.connect(split);
+                        split.connect(analyser, 0);
+                        split.connect(analyserR, 1);
+                        source.connect(audioContext.destination);
                     }
                 } catch (e) {
                     console.error('Web Audio API not supported:', e);
@@ -1505,18 +1638,20 @@
 
             var bufferLength = analyser.fftSize;
             var timeData     = new Float32Array(bufferLength);
+            var timeDataR    = new Float32Array(bufferLength);
             peakLeft = 0; peakRight = 0;
+            if (vuMeterInterval) clearInterval(vuMeterInterval);
 
             vuMeterInterval = setInterval(function() {
                 analyser.getFloatTimeDomainData(timeData);
+                analyserR.getFloatTimeDomainData(timeDataR);
                 var sumSqL = 0, sumSqR = 0;
-                var half = bufferLength / 2;
-                for (var i = 0; i < half; i++) {
-                    sumSqL += timeData[i]        * timeData[i];
-                    sumSqR += timeData[i + half] * timeData[i + half];
+                for (var i = 0; i < bufferLength; i++) {
+                    sumSqL += timeData[i]  * timeData[i];
+                    sumSqR += timeDataR[i] * timeDataR[i];
                 }
-                var rmsL = Math.min(1.0, Math.sqrt(sumSqL / half) * 3.0);
-                var rmsR = Math.min(1.0, Math.sqrt(sumSqR / half) * 3.0);
+                var rmsL = Math.min(1.0, Math.sqrt(sumSqL / bufferLength) * 3.0);
+                var rmsR = Math.min(1.0, Math.sqrt(sumSqR / bufferLength) * 3.0);
                 var pctL = rmsL * 100;
                 var pctR = rmsR * 100;
 
@@ -1604,6 +1739,8 @@
 
         // ── Keyboard shortcuts ────────────────────────────────────────────────
         document.addEventListener('keydown', function(e) {
+            var tg = e.target && e.target.tagName;
+            if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'BUTTON') return;
             if (e.code === 'Space') {
                 e.preventDefault();
                 isPlaying ? pauseStream() : playStream();

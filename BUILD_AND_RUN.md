@@ -97,7 +97,7 @@ ls -lh /var/www/mcaster1.com/mcaster1dnas/build/bin/mcaster1
 
 **Expected Output:**
 ```
-Mcaster1DNAS 2.5.0
+Mcaster1DNAS 3.0.0
 ```
 
 ## 📁 Directory Setup
@@ -403,5 +403,5 @@ ps aux | grep mcaster1
 ---
 
 **Build Date:** February 14, 2026
-**Version:** Mcaster1DNAS 2.5.0
+**Version:** Mcaster1DNAS 3.0.0
 **Configuration:** Production with SSL on 15.204.91.208:9330/9443

@@ -410,6 +410,14 @@ static void update_comments (source_t *source)
         codec = codec->next;
     }
     stats_event (source->mount, "subtype", codec_names);
+    /* 2026-12-10: same names as media_info.c (container / audio_codec / video_codec) */
+    stats_event (source->mount, "container", "ogg");
+    {
+        const char *a = strstr (codec_names, "Opus") ? "Opus" : strstr (codec_names, "FLAC") ? "FLAC"
+                      : strstr (codec_names, "Vorbis") ? "Vorbis" : strstr (codec_names, "Speex") ? "Speex" : NULL;
+        stats_event (source->mount, "audio_codec", a);
+        stats_event (source->mount, "video_codec", strstr (codec_names, "Theora") ? "Theora" : NULL);
+    }
     yp_touch (source->mount, source->stats);
 }
 

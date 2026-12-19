@@ -65,6 +65,19 @@ listen-sockets:
   - port: 8888
     bind-address: "0.0.0.0"
 
+# ==============================================================================
+# RTMP INGEST
+# ==============================================================================
+# Publish with OBS / vMix / ffmpeg:  server rtmp://<host>:1935/live
+#                                    stream key <mount>?pass=<source password>   (optional &user=<source user>)
+# The stream goes on air on /<mount> as FLV (H.264 / AAC); listeners play http(s)://<host>:<port>/<mount>.
+# port 0 (or no rtmp: block) = off. source-port = a plain HTTP listen port of this server (default: the first
+# one without SSL). Read at start up: restart the server to change these.
+rtmp:
+  port: 1935
+  bind-address: "0.0.0.0"
+  # source-port: 8000
+
 # Paths
 paths:
   basedir: "@prefix@"

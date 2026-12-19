@@ -656,6 +656,7 @@ void config_clear(mc_config_t *c)
     if (c->relay_username) xmlFree(c->relay_username);
     if (c->relay_password) xmlFree(c->relay_password);
     if (c->hostname) xmlFree(c->hostname);
+    if (c->rtmp_bind) xmlFree(c->rtmp_bind);
     if (c->base_dir) xmlFree(c->base_dir);
     if (c->log_dir) xmlFree(c->log_dir);
     if (c->webroot_dir) xmlFree(c->webroot_dir);
@@ -1889,6 +1890,25 @@ static int _parse_limits (cfg_xml *cfg, void *arg)
 }
 
 
+/* 2026-12-09: RTMP ingest (rtmp.c), XML form of the YAML rtmp: block:
+ *   <rtmp><port>1935</port><bind-address>0.0.0.0</bind-address><source-port>8000</source-port></rtmp>
+ * port 0 or missing = off. RTMP settings are read at start up (restart to change them). */
+static int _parse_rtmp (cfg_xml *cfg, void *arg)
+{
+    mc_config_t *config = cfg->config;
+    struct cfg_tag mcaster1_tags[] =
+    {
+        { "port",           config_get_port,    &config->rtmp_port },
+        { "bind-address",   config_get_str,     &config->rtmp_bind },
+        { "source-port",    config_get_port,    &config->rtmp_source_port },
+        { NULL, NULL, NULL },
+    };
+    if (parse_xml_tags (cfg, mcaster1_tags) < 0)
+        return -1;
+    return 1;
+}
+
+
 static int _parse_master (cfg_xml *cfg, void *arg)
 {
     mc_config_t *config = cfg->config;
@@ -2023,6 +2043,7 @@ static int _parse_root (cfg_xml *cfg, void *p)
         { "shoutcast-mount",    config_get_str,     &config->shoutcast_mount },
         { "listen-socket",      _parse_listen_sock,             .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },
         { "limits",             _parse_limits,                  .flags = CFG_TAG_NOTATTR },
+        { "rtmp",               _parse_rtmp,                    .flags = CFG_TAG_NOTATTR },
         { "http-headers",       _parse_http_headers,    &config->http_headers,  .flags = CFG_TAG_NOTATTR },
         { "relay",              _parse_relay,                   .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },
         { "mount",              _parse_mount,                   .flags = CFG_TAG_NOTATTR|CFG_TAG_ALLOW_MANY },

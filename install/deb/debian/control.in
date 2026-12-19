@@ -13,6 +13,9 @@ Description: Mcaster1DNAS - Digital Network Audio/Video Streaming Server
  Mcaster1DNAS is an enterprise-grade streaming media server for professional
  audio and video broadcasting. Fork of Icecast2/Icecast-KH with extensions:
  .
+  - RTMP live video ingest (OBS, ffmpeg) served as FLV, ICY titles in video
+  - Per mount protocol, video codec, size, fps and bitrate statistics
+  - Detailed YP directory logging and admin logs with live tail
   - ICY 2.2 extended metadata protocol
   - YAML configuration (libyaml) alongside legacy XML
   - Per-listener SSL/TLS enforcement
@@ -22,7 +25,8 @@ Description: Mcaster1DNAS - Digital Network Audio/Video Streaming Server
   - Static mount point definitions with ICY 2.2 field support
   - Security-hardened build (stack canaries, FORTIFY, RELRO, PIE)
  .
- Supports MP3, AAC, Ogg Vorbis, Opus, FLAC, VP9/WebM, Theora, and Speex.
+ Supports MP3, AAC, Ogg Vorbis, Opus, FLAC, VP9/WebM, FLV (H.264/AAC), Theora, and Speex.
+ Ingest: Icecast PUT/SOURCE, SHOUTcast, relays and RTMP.
  .
  Homepage: https://mcaster1.com/mcaster1_dnas.php
  GitHub: https://github.com/davestj/mcaster1dnas

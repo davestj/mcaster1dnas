@@ -247,7 +247,7 @@
                         </h3>
                         <p>
                             Shows all communication with YP (Yellow Pages) directory servers including add, remove, and touch operations.
-                            Use this to debug YP listing issues. Note: YP logging must be configured per directory server in your config file using the <code>yp-logfile</code> option.
+                            Use this to debug YP listing issues. Each directory (for example goyp.casterclub.com and dir.xiph.org) has its own log, set with <code>yp-logfile</code>; this tab shows the last 128 KB of every one, newest at the bottom of each section. Routine touches, OK health checks and ICY2 updates are added up in an hourly "summary" line.
                         </p>
                     </div>
                     <div class="log-iframe-container">

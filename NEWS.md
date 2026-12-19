@@ -4,6 +4,24 @@ Official release announcements and changelog for Mcaster1DNAS.
 
 ---
 
+## Version 3.0.0 - "Live Video" (December 18, 2026)
+
+**Mcaster1DNAS 3.0 takes live video over RTMP.** Point OBS, ffmpeg or any RTMP encoder at
+`rtmp://your-server:<rtmp port>/live/<mount>?pass=<source password>` and the stream goes on air as FLV,
+playable in the built-in web player (no plugins, no third-party code) and in VLC.
+
+### Highlights
+- RTMP ingest with FLV output, keyframe-aligned late joiners and ICY titles inside video streams
+- Per mount protocol, video codec, size, fps and measured bitrates on the status pages
+- Rebuilt YP directory logging: every add, touch, remove and failure explained, an hourly summary,
+  one log per directory, logs rotate at 10 MB
+- Admin Logs: newest entries at the top, Live tail button, 100 to 3000 lines
+- YP fixes: clean "Artist - Title" song titles and the real listener limit are sent to directories
+
+Existing sources, listeners and config files keep working. See CHANGELOG.md for the full list.
+
+---
+
 ## Version 2.5.0 - "Enterprise Launch" (February 14, 2026)
 
 **First official release of Mcaster1DNAS fork!** 🎉

@@ -246,3 +246,55 @@ https://your-server:9443/admin/logs.xsl
 **Date:** February 14, 2026
 **Version:** Mcaster1DNAS 2.5.0+
 **Status:** ✅ Complete and Production Ready
+
+## 2026-12-18 update: verbose YP log without spam (released in 3.0.0)
+
+Every directory in `directories:` logs to its own `yp-logfile` (goyp -> `build/logs/yp-goyp.log`,
+dir.xiph.org -> `build/logs/yp-health.log`). Logs rotate to `<file>.old` at 10 MB.
+
+Line format: `[time] <directory URL> - <event>: <mount> - <details>`
+
+| Event | When | Details |
+|-------|------|---------|
+| init | YP logging opens | timeout, touch interval, rotation |
+| config | HUP / config reload | directory kept, or no longer configured / removed (listings dropped) |
+| queued | public stream starts (or was on air when a directory was set up) | when the add goes out |
+| add | add sent / answered | sending: name, genre, type/subtype, kbps, listen URL. SUCCESS: HTTP code, time, session id (first 8), touch interval. FAILED: directory message, HTTP code, retry time. waiting: which stream details are missing (logged once) |
+| touch | touch answered | logged on the first touch, a new song, a listener change, a directory message or a failure (session lost + when the new add goes). Repeats only counted |
+| touch-interval | directory sends a new TouchFreq | new and old interval |
+| release | stream stops / stops being public | remove sent now, or not listed |
+| remove | remove sent / answered | how long it was listed, touches, result |
+| backoff | directory unreachable | how many other mounts were held back |
+| health-check | HEAD check every touch interval | first result, RECOVERED, every FAILED; OK repeats only counted |
+| icy2-local | ICY2 source-connect / static-init | local metadata (not sent to the directory); admin-update only counted |
+| summary | hourly | mounts known / listed / waiting, touches OK / not shown / failed, adds, removes, health checks, ICY2 updates |
+| stopped | shutdown / directory removed | |
+
+Admin > Logs > YP Connections shows the last 128 KB of every directory log (one section each);
+`showlog.xsl?log=yplog&yp=N` shows one (0 = first directory). Was: only yp-health.log, read whole.
+Code: src/yp.c (yp_logf, counters in struct yp_server, last-logged state in ypdata_t), src/admin.c
+(command_list_log yplog). Backups: /var/www/mcaster1.com/.backups/dnas-yplog-20261218/ (incl. the old binary).
+Installed with make install 2026-12-18 21:03; takes effect after a restart of mcaster1-dnas.
+
+## 2026-12-18: live tail + newest first on all log tabs (Dave)
+admin/showlog.xsl (the viewer every tab on logs.xsl loads): newest entry at the top (YP: each directory
+section reversed on its own), "Live tail" button (reloads showlog.txt?log=<same> every 3 s, keeps your scroll
+place, new lines flash green, setting remembered per log in localStorage, hidden tabs do not poll),
+"Refresh now" button, "Show newest" 100/250/500/1000 lines (1000 = default and the most) drawn per log or YP section (browser load). XSL only: live without a restart. Backup of the old viewer in
+/var/www/mcaster1.com/.backups/dnas-yplog-20261218/showlog.xsl.
+
+## 2026-12-18 21:15: server side 1000 line cap + YP fixes (installed, mcaster1-dnas restarted)
+- src/admin.c command_list_log: `&lines=N` (1..1000, default and most 1000, LOG_VIEW_MAX_LINES) for every log
+  (showlog.txt / showlog.xsl); YP: per directory section. log_tail_start() finds the start of the last N lines.
+  The viewer sends &lines=<Show newest>.
+- src/yp.c: (1) a touch's YPMessage is only logged when it differs from the last one (goyp answers "Touched"
+  every time); (2) the song is joined with " - " only when artist AND title are both set (was " - Artist - Title"
+  when the source sends an empty artist); (3) max_listeners 0 / -1 / "unlimited" sends the server limit, and the
+  server limit falls back to `clients` when the global max-listeners is 0 (YAML default) (was sent as 0).
+
+## 2026-12-18 21:30: buttons fixed, up to 3000 lines
+- showlog.xsl: two "// comment" insertions had commented out code on the same line, so the script did not run
+  (no button worked). Fixed; the script is syntax checked as served.
+- "Show newest": 100/250/500/1000 (default)/1500/2000/3000. Server: LOG_VIEW_MAX_LINES 3000 (default 1000 when
+  &lines is not given), YP tail read 512 KB per directory. Config: `display: 3000` on accesslog, errorlog,
+  playlistlog (lines kept in memory; was the default 100). Built + installed; active after a mcaster1-dnas restart.

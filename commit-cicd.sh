@@ -159,7 +159,7 @@ None - All changes are additive and backward compatible
 4. Begin podcast feature implementation (v2.6.1)
 5. Create .deb packages for Debian/Ubuntu
 
-Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+"
 EOF
 
 echo ""

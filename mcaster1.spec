@@ -1,5 +1,5 @@
 Name:		mcaster1
-Version:	2.1.0-kh
+Version:	3.0.0
 Release:	1
 Summary:	Xiph Streaming media server that supports multiple audio formats.
 

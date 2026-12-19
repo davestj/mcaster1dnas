@@ -672,5 +672,5 @@ Mixed         → Both protocols  → Server → Protocol negotiation
 
 **Document Version:** 1.0
 **Date:** February 14, 2026
-**Author:** David St John (Saint John) / Claude
+**Author:** David St John (Saint John)
 **Status:** Planning Phase - Ready for Implementation

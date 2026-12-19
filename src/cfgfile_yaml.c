@@ -1613,6 +1613,7 @@ int yaml_parse_root(yaml_parse_ctx *ctx, yaml_node_t *root)
     yaml_node_t *relays = yaml_get_mapping_value(ctx->document, root, "relays");
     yaml_node_t *redirect = yaml_get_mapping_value(ctx->document, root, "redirect");
     yaml_node_t *redirects = yaml_get_mapping_value(ctx->document, root, "redirects");
+    yaml_node_t *rtmp = yaml_get_mapping_value(ctx->document, root, "rtmp");
 
     #define SET_STR(node, field) \
         if (node) { \
@@ -1634,6 +1635,22 @@ int yaml_parse_root(yaml_parse_ctx *ctx, yaml_node_t *root)
     if (port) yaml_get_port_value(ctx->document, port, &config->port);
     if (fileserve) yaml_get_bool_value(ctx->document, fileserve, &config->fileserve);
     if (relays_on_demand) yaml_get_bool_value(ctx->document, relays_on_demand, &config->on_demand);
+
+    /* 2026-12-09: RTMP ingest (rtmp.c): rtmp: { port, bind-address, source-port } */
+    if (rtmp && rtmp->type == YAML_MAPPING_NODE) {
+        yaml_node_t *rp = yaml_get_mapping_value(ctx->document, rtmp, "port");
+        yaml_node_t *rb = yaml_get_mapping_value(ctx->document, rtmp, "bind-address");
+        yaml_node_t *rs = yaml_get_mapping_value(ctx->document, rtmp, "source-port");
+        if (rp) yaml_get_port_value(ctx->document, rp, &config->rtmp_port);
+        if (rs) yaml_get_port_value(ctx->document, rs, &config->rtmp_source_port);
+        if (rb) {
+            const char *val = yaml_get_scalar_value(ctx->document, rb);
+            if (val) {
+                if (config->rtmp_bind) xmlFree(config->rtmp_bind);
+                config->rtmp_bind = (char *)xmlCharStrdup(val);
+            }
+        }
+    }
 
     /* Parse complex sections */
     if (authentication) yaml_parse_authentication(ctx, authentication);

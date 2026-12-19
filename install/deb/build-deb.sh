@@ -16,8 +16,10 @@
 #   SIGN=1               GPG sign: the binary (src/mcaster1.sig, armored detached) with BIN_KEY,
 #                        then the .deb (<deb>.asc) with DEB_KEY; both signatures are verified, and
 #                        <deb>.md5 / <deb>.sha256 are written. gpg asks for the passphrase.
-#   BIN_KEY=<id>         Binary signing key (default C0BA696674884DAA, Mcaster1 Keysmith Binary)
-#   DEB_KEY=<id>         Package signing key (default 939D89481C7B121E, Mcaster1 Keysmith Debian)
+#   BIN_KEY=<id>         Binary signing key (default FBBA271A411228C8, Keysmith Binary Code Signing 2026;
+#                        public key mcaster1-keysmith-binary-2026.asc. Old key: C0BA696674884DAA)
+#   DEB_KEY=<id>         Package signing key (default A1E1FFEDC7E79F5B, Keysmith Debian Package Signing 2026;
+#                        public key mcaster1-keysmith-debian-2026.asc. Old key: 939D89481C7B121E)
 #   GNUPGHOME=<dir>      Keyring that holds the secret keys (gpg default if unset)
 #
 # Supported targets:
@@ -38,8 +40,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${REPO_ROOT:-${SCRIPT_DIR}/../..}" && pwd)"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 SIGN="${SIGN:-0}"
-BIN_KEY="${BIN_KEY:-C0BA696674884DAA}"
-DEB_KEY="${DEB_KEY:-939D89481C7B121E}"
+BIN_KEY="${BIN_KEY:-FBBA271A411228C8}"
+DEB_KEY="${DEB_KEY:-A1E1FFEDC7E79F5B}"
 
 # Version
 if [ -n "${1:-}" ]; then

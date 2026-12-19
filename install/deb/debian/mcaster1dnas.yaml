@@ -59,3 +59,10 @@ limits:
 
 # Workers
 workers: 4
+
+# RTMP live video ingest (new in 3.0.0). Uncomment to accept RTMP publishers (OBS, ffmpeg):
+#   rtmp://<host>:1935/live/<mount>?pass=<source password>
+# The stream goes on air as FLV at /<mount>. bind-address 0.0.0.0 = all IPv4 addresses.
+# rtmp:
+#   port: 1935
+#   bind-address: "0.0.0.0"

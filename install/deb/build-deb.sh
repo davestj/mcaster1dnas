@@ -9,6 +9,17 @@
 #   ./build-deb.sh                  # Auto-detect version from ../../VERSION
 #   ./build-deb.sh 2.5.3-sec        # Override version
 #
+# Options (environment):
+#   SKIP_BUILD=1         Package an already built src/mcaster1 (no configure / make clean / make)
+#   REPO_ROOT=<dir>      Source tree to package from (default: this repo). Use a clean worktree
+#                        of the release commit so the production build in this repo is untouched.
+#   SIGN=1               GPG sign: the binary (src/mcaster1.sig, armored detached) with BIN_KEY,
+#                        then the .deb (<deb>.asc) with DEB_KEY; both signatures are verified, and
+#                        <deb>.md5 / <deb>.sha256 are written. gpg asks for the passphrase.
+#   BIN_KEY=<id>         Binary signing key (default C0BA696674884DAA, Mcaster1 Keysmith Binary)
+#   DEB_KEY=<id>         Package signing key (default 939D89481C7B121E, Mcaster1 Keysmith Debian)
+#   GNUPGHOME=<dir>      Keyring that holds the secret keys (gpg default if unset)
+#
 # Supported targets:
 #   Debian 12 (Bookworm), Debian 11 (Bullseye)
 #   Ubuntu 22.04 (Jammy), Ubuntu 24.04 (Noble)
@@ -24,7 +35,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+REPO_ROOT="$(cd "${REPO_ROOT:-${SCRIPT_DIR}/../..}" && pwd)"
+SKIP_BUILD="${SKIP_BUILD:-0}"
+SIGN="${SIGN:-0}"
+BIN_KEY="${BIN_KEY:-C0BA696674884DAA}"
+DEB_KEY="${DEB_KEY:-939D89481C7B121E}"
 
 # Version
 if [ -n "${1:-}" ]; then
@@ -56,6 +71,10 @@ echo "=========================================="
 echo ""
 echo "[1/5] Building from source..."
 cd "${REPO_ROOT}"
+if [ "${SKIP_BUILD}" = "1" ]; then
+    echo "  SKIP_BUILD=1: using the existing ${REPO_ROOT}/src/mcaster1"
+    [ -x src/mcaster1 ] || { echo "ERROR: src/mcaster1 not built"; exit 1; }
+else
 
 if [ ! -f configure ]; then
     autoreconf -fi
@@ -75,6 +94,16 @@ LDFLAGS="-Wl,-z,relro,-z,now" \
 
 make clean
 make -j"$(nproc)"
+fi
+echo "  Binary reports: $(src/mcaster1 -v 2>&1 | head -1)"
+
+# Sign the exact binary that goes into the package (nothing may change it afterwards)
+rm -f src/mcaster1.sig
+if [ "${SIGN}" = "1" ]; then
+    echo "  Signing the binary with ${BIN_KEY}..."
+    gpg --local-user "${BIN_KEY}" --armor --detach-sign --output src/mcaster1.sig src/mcaster1
+    gpg --verify src/mcaster1.sig src/mcaster1
+fi
 
 # ---- Step 2: Create package directory structure ----
 echo ""
@@ -183,6 +212,18 @@ if [ -f "${DEB_FILE}" ]; then
     echo "    sudo apt install ./${PKG_NAME}_${VERSION}_${PKG_ARCH}.deb"
     echo "=========================================="
     dpkg-deb --info "${DEB_FILE}"
+    if [ "${SIGN}" = "1" ]; then
+        echo ""
+        echo "Signing the package with ${DEB_KEY}..."
+        DEB_NAME="$(basename "${DEB_FILE}")"
+        rm -f "${DEB_FILE}.asc"
+        gpg --local-user "${DEB_KEY}" --armor --detach-sign --output "${DEB_FILE}.asc" "${DEB_FILE}"
+        gpg --verify "${DEB_FILE}.asc" "${DEB_FILE}"
+        (cd "${SCRIPT_DIR}/../.." && md5sum "install/deb/${DEB_NAME}" > "install/deb/${DEB_NAME}.md5" \
+                                 && sha256sum "install/deb/${DEB_NAME}" > "install/deb/${DEB_NAME}.sha256")
+        echo "  Signature: ${DEB_FILE}.asc"
+        echo "  Checksums: ${DEB_FILE}.md5, ${DEB_FILE}.sha256"
+    fi
 else
     echo "ERROR: .deb file not created"
     exit 1

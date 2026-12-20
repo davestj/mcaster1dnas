@@ -21,6 +21,7 @@
 [![Windows 11 Pro](https://img.shields.io/badge/dev_OS-Windows_11_Pro-0078D4.svg)](https://www.microsoft.com/windows)
 [![Debian](https://img.shields.io/badge/dev_OS-Debian_12-A81D33.svg)](https://www.debian.org/)
 [![Ubuntu](https://img.shields.io/badge/dev_OS-Ubuntu_24-E95420.svg)](https://ubuntu.com/)
+[![FreeBSD](https://img.shields.io/badge/dev_OS-FreeBSD_15.1-AB2B28.svg)](https://www.freebsd.org/)
 
 ### Audio Format Support
 [![MP3](https://img.shields.io/badge/codec-MP3-red.svg)](https://en.wikipedia.org/wiki/MP3)
@@ -206,6 +207,48 @@ nano /usr/local/mcaster1dnas/etc/mcaster1.xml
 
 # IMPORTANT: Change default passwords in the config file!
 ```
+
+### Installation (FreeBSD)
+
+Tested on **FreeBSD 15.1-RELEASE (amd64)** with clang, using the FreeBSD hierarchy (prefix `/usr/local`, configuration in `/usr/local/etc`, logs in `/var/log/mcaster1dnas`).
+
+```sh
+# 1. Build and runtime dependencies
+pkg install gmake pkgconf libxml2 libxslt curl openssl libogg libvorbis libyaml mime-support
+# Optional codecs (the build skips them if absent): libtheora speex
+
+# 2. Configure (the generated configure script is in the repository;
+#    ./autogen.sh is only needed if you change configure.ac or Makefile.am,
+#    and then also needs autoconf, automake and libtool)
+CPPFLAGS="-I/usr/local/include" LDFLAGS="-L/usr/local/lib" ./configure \
+  --prefix=/usr/local \
+  --sysconfdir=/usr/local/etc \
+  --localstatedir=/var \
+  --with-openssl=/usr/local \
+  --with-curl=/usr/local \
+  --with-ogg=/usr/local \
+  --with-vorbis=/usr/local \
+  --with-yaml
+
+# 3. Compile and install (use gmake, not make)
+gmake -j"$(sysctl -n hw.ncpu)"
+sudo gmake install
+
+# 4. Service user and log directory
+sudo pw useradd mcaster1 -c "Mcaster1DNAS" -d /nonexistent -s /usr/sbin/nologin
+sudo install -d -o mcaster1 -g mcaster1 -m 755 /var/log/mcaster1dnas
+
+# 5. Run (installed config is /usr/local/etc/mcaster1.xml; change the default passwords first)
+/usr/local/bin/mcaster1 -c /usr/local/etc/mcaster1.xml
+```
+
+**FreeBSD notes (work in progress on the `freebsd-devel` branch):**
+
+- The server looks for `/etc/mime.types`, which FreeBSD does not have, and falls back to built-in types. Install `mime-support` and link it: `sudo ln -s /usr/local/etc/mime.types /etc/mime.types`.
+- The `<ssl-certificate>` element is only read inside `<paths>`. A top-level `<ssl-certificate>` is ignored and HTTPS stays off (the log says `No SSL capability on any configured ports`). Use a certificate whose `basicConstraints` is `CA:FALSE`, or strict TLS clients will reject it.
+- Building against libxml2 2.12 or newer currently fails in `src/cfgfile.c` (the structured error handler now takes a `const xmlError *`); a fix is pending on this branch.
+- `mcaster1 --version` is not an option (use `-v`), and a missing config file passed with `-c` can crash the server; both are on the fix list.
+- No rc.d script ships yet.
 
 ### Quick Build Script
 
